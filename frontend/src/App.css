@@ -187,6 +187,7 @@ a {
   .topbar-inner {
     padding: 12px 14px;
     align-items: flex-start;
+    gap: 12px;
   }
 
   .brand {
@@ -197,9 +198,23 @@ a {
 
   .topbar-nav {
     justify-content: flex-start;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     width: 100%;
-    gap: 8px;
+    gap: clamp(6px, 1.8vw, 8px);
+    overflow: hidden;
+  }
+
+  .topbar-nav .nav-link:first-child {
+    min-width: 0;
+    max-width: min(46vw, 220px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-link {
+    flex: 0 1 auto;
+    padding: 7px 10px;
+    font-size: 13px;
   }
 
   .brand-title {
@@ -213,20 +228,44 @@ a {
 
   .language-selector {
     margin-left: 0;
+    flex: 0 0 auto;
+    gap: 7px;
+    white-space: nowrap;
+  }
+
+  .language-choice {
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .language-flag {
+    width: 18px;
+    height: 12px;
+    flex-basis: 18px;
   }
 }
 
 @media (max-width: 480px) {
   .topbar-nav {
-    gap: 6px;
+    gap: 5px;
   }
 
   .nav-link {
-    padding: 6px 10px;
+    padding: 6px 8px;
     font-size: 12px;
   }
 
   .language-selector {
-    gap: 6px;
+    gap: 5px;
+  }
+
+  .language-choice {
+    font-size: 12px;
+  }
+
+  .language-flag {
+    width: 17px;
+    height: 11px;
+    flex-basis: 17px;
   }
 }
