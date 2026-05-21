@@ -28,12 +28,12 @@ jobs:
       - name: Check frontend API paths
         working-directory: frontend
         run: |
-          if grep -R "localhost:8000" src; then
-            echo "ERROR: localhost API URL found in frontend"
+          if grep -R "localhost:8000" src --exclude="*.test.js" --exclude="*.spec.js"; then
+            echo "ERROR: localhost API URL found in frontend source files"
             exit 1
           fi
 
-          if grep -R "/api/api" src; then
+          if grep -R "/api/api" src --exclude="*.test.js" --exclude="*.spec.js"; then
             echo "ERROR: duplicated /api/api path found"
             exit 1
           fi
