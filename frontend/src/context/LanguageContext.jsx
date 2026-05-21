@@ -89,6 +89,11 @@ const translations = {
     soil: "Dirvožemis",
     roads: "Keliai",
     weightsSum: "Svorių suma",
+    weightDescriptions: {
+      restrictions: "Natura 2000, miško dalis, valstybiniai miškai ir I-IV miškų grupės. Aukštesnė reikšmė reiškia mažiau ribojimų.",
+      soil: "Dirvožemio tekstūra, pH, reljefas ir akmenuotumas. Aukštesnė reikšmė rodo palankesnes dirvožemio sąlygas.",
+      road: "Skaičiuojamas pagal atstumą iki artimiausio valstybinio kelio. Kuo kelias arčiau, tuo aukštesnis kelių indeksas."
+    },
     weightsNote: "Per didelė reikšmė automatiškai apribojama, jog bendra suma neviršytų 100. Langeliai su mažesne nei 20 % miško dalimi nerodomi.",
     top3: "Top 3 vietos",
     noTop3: "Šiuo metu nėra pakankamai duomenų.",
