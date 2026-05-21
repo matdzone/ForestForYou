@@ -90,7 +90,7 @@ const translations = {
     roads: "Keliai",
     weightsSum: "Svorių suma",
     weightDescriptions: {
-      restrictions: "Natura 2000, miško dalis, valstybiniai miškai ir I-IV miškų grupės. Aukštesnė reikšmė reiškia mažiau ribojimų.",
+      restrictions: "Natura 2000 teritorijos, valstybiniai miškai ir I-IV miškų grupės. Aukštesnė reikšmė reiškia mažiau ribojimų.",
       soil: "Dirvožemio tekstūra, pH, reljefas ir akmenuotumas. Aukštesnė reikšmė rodo palankesnes dirvožemio sąlygas.",
       road: "Skaičiuojamas pagal atstumą iki artimiausio valstybinio kelio. Kuo kelias arčiau, tuo aukštesnis kelių indeksas."
     },
@@ -218,7 +218,7 @@ const translations = {
     roads: "Roads",
     weightsSum: "Weights sum",
     weightDescriptions: {
-      restrictions: "Natura 2000, forest share, state forests, and forest group I-IV coverage. Higher value means fewer restrictions.",
+      restrictions: "Natura 2000 areas, state forests, and forest group I-IV coverage. Higher value means fewer restrictions.",
       soil: "Soil texture, pH, relief, and stoniness. Higher value means more favorable soil conditions.",
       road: "Calculated from the distance to the nearest national road. The closer the road, the higher the road index."
     },
