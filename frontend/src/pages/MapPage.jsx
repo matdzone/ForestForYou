@@ -108,7 +108,7 @@ function InitialZoom({ selectedCounty, onViewportChange }) {
   return null;
 }
 
-function MapResizeHandler() {
+function MapResizeHandler({ fullscreenKey }) {
   const map = useMap();
 
   useEffect(() => {
@@ -121,18 +121,22 @@ function MapResizeHandler() {
     const resizeObserver = new ResizeObserver(invalidateMapSize);
     resizeObserver.observe(container);
     window.addEventListener("resize", invalidateMapSize);
+    document.addEventListener("fullscreenchange", invalidateMapSize);
+    document.addEventListener("webkitfullscreenchange", invalidateMapSize);
 
     return () => {
       window.clearTimeout(timeoutId);
       resizeObserver.disconnect();
       window.removeEventListener("resize", invalidateMapSize);
+      document.removeEventListener("fullscreenchange", invalidateMapSize);
+      document.removeEventListener("webkitfullscreenchange", invalidateMapSize);
     };
-  }, [map]);
+  }, [map, fullscreenKey]);
 
   return null;
 }
 
-function getFeatureStyle(feature, hoveredFeature, selectedFeature) {
+function getFeatureStyle(feature, hoveredFeature, selectedFeatureId, isMobile) {
   const score = feature?.properties?.final_score ?? 0;
 
   let fillColor = "#b85454";
@@ -149,9 +153,9 @@ function getFeatureStyle(feature, hoveredFeature, selectedFeature) {
     fillOpacity = 0.8;
   }
 
-  if (feature === selectedFeature) {
-    weight = 3;
-    fillOpacity = 0.85;
+  if (getPopupId(feature) === selectedFeatureId) {
+    weight = isMobile ? 6 : 3;
+    fillOpacity = isMobile ? 0.92 : 0.85;
   }
 
   return {
@@ -162,7 +166,7 @@ function getFeatureStyle(feature, hoveredFeature, selectedFeature) {
   };
 }
 
-function MapContent({ geoData, styleFeature, onEachFeature, handleViewportChange, handleMouseMove, coords, mapDataLoading, currentLayer, featureCount, selectedCounty, dataVersion, t, isMobile, toggleFullscreen }) {
+function MapContent({ geoData, styleFeature, onEachFeature, handleViewportChange, handleMouseMove, coords, mapDataLoading, currentLayer, featureCount, selectedCounty, dataVersion, t, isMobile, toggleFullscreen, fullscreenKey }) {
   return (
     <>
       <MapWatcher
@@ -173,7 +177,7 @@ function MapContent({ geoData, styleFeature, onEachFeature, handleViewportChange
         selectedCounty={selectedCounty}
         onViewportChange={handleViewportChange}
       />
-      <MapResizeHandler />
+      <MapResizeHandler fullscreenKey={fullscreenKey} />
       <Polygon
         positions={LITHUANIA_MASK_RINGS}
         pathOptions={{
@@ -224,20 +228,24 @@ function MapContent({ geoData, styleFeature, onEachFeature, handleViewportChange
   );
 }
 
-function PopupConnectorLines({ popups }) {
+function PopupConnectorLines({ popups, isMobile }) {
   return (
     <svg className="feature-popup-lines" aria-hidden="true">
       {popups.map((popup) => {
         const popupLeft = popup.anchorPoint.x + popup.offset.x;
         const popupTop = popup.anchorPoint.y + popup.offset.y;
+        const mobilePopupPoint = {
+          x: window.innerWidth / 2,
+          y: Math.max(window.innerHeight * 0.3 + 42, 134),
+        };
 
         return (
-          <g key={popup.id}>
+          <g className={isMobile ? "mobile-popup-connector" : ""} key={popup.id}>
             <line
-              x1={popup.anchorPoint.x}
-              y1={popup.anchorPoint.y}
-              x2={popupLeft + 165}
-              y2={popupTop + 42}
+              x1={isMobile ? popup.anchorPoint.x : popup.anchorPoint.x}
+              y1={isMobile ? popup.anchorPoint.y : popup.anchorPoint.y}
+              x2={isMobile ? mobilePopupPoint.x : popupLeft + 165}
+              y2={isMobile ? mobilePopupPoint.y : popupTop + 42}
             />
             <circle cx={popup.anchorPoint.x} cy={popup.anchorPoint.y} r="4" />
           </g>
@@ -344,6 +352,7 @@ export default function MapPage() {
   const [searchParams] = useSearchParams();
   const [hoveredFeature, setHoveredFeature] = useState(null);
   const [selectedFeature, setSelectedFeature] = useState(null);
+  const [selectedFeatureId, setSelectedFeatureId] = useState(null);
   const [weights, setWeights] = useState({
     restrictions: 40,
     soil: 30,
@@ -357,6 +366,7 @@ export default function MapPage() {
   const [popups, setPopups] = useState([]);
 
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 760);
+  const [fullscreenKey, setFullscreenKey] = useState(0);
 
   const selectedCounty = searchParams.get("county") || "";
   const {
@@ -372,21 +382,63 @@ export default function MapPage() {
   } = useMapData(weights, selectedCounty);
 
   const mapRef = useRef(null);
+  const mapContainerRef = useRef(null);
   const featureLayerRef = useRef(new WeakMap());
   const featureLayerByIdRef = useRef(new Map());
+  const popupTimeoutRef = useRef(null);
 
-  const toggleFullscreen = () => {
-    const mapContainer = document.querySelector('.map-container');
+  const getLayerForFeature = useCallback((feature) => {
+    const featureId = getFeatureId(feature);
+    return (
+      featureLayerRef.current.get(feature) ||
+      (featureId != null ? featureLayerByIdRef.current.get(String(featureId)) : null)
+    );
+  }, []);
+
+  const syncFullscreenState = useCallback(() => {
+    const mapContainer = mapContainerRef.current;
     if (!mapContainer) return;
 
-    if (!document.fullscreenElement) {
-      mapContainer.requestFullscreen().catch(err => {
-        console.error(`Fullscreen error: ${err.message}`);
-      });
-    } else {
-      document.exitFullscreen();
+    setFullscreenKey((key) => key + 1);
+
+    window.setTimeout(() => {
+      mapRef.current?.invalidateSize();
+    }, 80);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const mapContainer = mapContainerRef.current;
+    if (!mapContainer) return;
+
+    const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+    const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+    const requestFullscreen = mapContainer.requestFullscreen || mapContainer.webkitRequestFullscreen;
+
+    if (fullscreenElement === mapContainer || mapContainer.classList.contains("is-map-fullscreen")) {
+      mapContainer.classList.remove("is-map-fullscreen");
+      document.body.classList.remove("map-fullscreen-lock");
+      if (fullscreenElement && exitFullscreen) {
+        const exitResult = exitFullscreen.call(document);
+        if (exitResult?.catch) {
+          await exitResult.catch(() => {});
+        }
+      }
+      syncFullscreenState();
+      return;
     }
-  };
+
+    try {
+      if (requestFullscreen) {
+        await requestFullscreen.call(mapContainer);
+      } else {
+        throw new Error("Fullscreen API unavailable");
+      }
+    } catch {
+      mapContainer.classList.add("is-map-fullscreen");
+      document.body.classList.add("map-fullscreen-lock");
+      syncFullscreenState();
+    }
+  }, [syncFullscreenState]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -396,46 +448,101 @@ export default function MapPage() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
+    };
+  }, [syncFullscreenState]);
+
+  useEffect(() => () => {
+    window.clearTimeout(popupTimeoutRef.current);
+    document.body.classList.remove("map-fullscreen-lock");
+  }, []);
+
   const styleFeature = useCallback(
-    (feature) => getFeatureStyle(feature, hoveredFeature, selectedFeature),
-    [hoveredFeature, selectedFeature]
+    (feature) => getFeatureStyle(feature, hoveredFeature, selectedFeatureId, isMobile),
+    [hoveredFeature, selectedFeatureId, isMobile]
   );
 
-  const updatePopupAnchor = useCallback((latlng) => {
-    const map = mapRef.current;
+  const getPopupAnchorPoint = useCallback((map, latlng) => {
     if (!map || !latlng) {
       return null;
     }
 
     const point = map.latLngToContainerPoint(latlng);
+    if (isMobile) {
+      const rect = map.getContainer().getBoundingClientRect();
+      return { x: rect.left + point.x, y: rect.top + point.y };
+    }
+
     return { x: point.x, y: point.y };
-  }, []);
+  }, [isMobile]);
+
+  const updatePopupAnchor = useCallback((latlng) => {
+    return getPopupAnchorPoint(mapRef.current, latlng);
+  }, [getPopupAnchorPoint]);
 
   const updatePopupAnchors = useCallback((map = mapRef.current) => {
     if (!map) return;
 
     setPopups((current) => current.map((popup) => {
-      const point = map.latLngToContainerPoint(popup.latlng);
       return {
         ...popup,
-        anchorPoint: { x: point.x, y: point.y },
+        anchorPoint: getPopupAnchorPoint(map, popup.latlng) || popup.anchorPoint,
       };
     }));
-  }, []);
+  }, [getPopupAnchorPoint]);
+
+  const getFeatureLatLng = useCallback((feature, fallbackLatLng) => {
+    const layer = getLayerForFeature(feature);
+    return getLayerCenterLatLng(layer, fallbackLatLng);
+  }, [getLayerForFeature]);
+
+  const panMobileFeatureIntoView = useCallback((feature, fallbackLatLng) => {
+    const map = mapRef.current;
+    const latlng = getFeatureLatLng(feature, fallbackLatLng);
+
+    if (!isMobile || !map || !latlng) {
+      return latlng;
+    }
+
+    const container = map.getContainer();
+    const rect = container.getBoundingClientRect();
+    const point = map.latLngToContainerPoint(latlng);
+    const desiredViewportY = Math.max(78, window.innerHeight * 0.23);
+    const desiredContainerY = Math.min(
+      Math.max(desiredViewportY - rect.top, 44),
+      Math.max(rect.height - 44, 44),
+    );
+    const desiredContainerX = rect.width / 2;
+
+    map.panBy(
+      [point.x - desiredContainerX, point.y - desiredContainerY],
+      { animate: true, duration: 0.25 },
+    );
+
+    window.setTimeout(() => {
+      map.invalidateSize();
+      updatePopupAnchors(map);
+    }, 280);
+
+    return latlng;
+  }, [getFeatureLatLng, isMobile, updatePopupAnchors]);
 
   const openFeaturePopup = useCallback((feature, fallbackLatLng) => {
     if (!feature || !mapRef.current) return;
 
-    const featureId = getFeatureId(feature);
-    const layer =
-      featureLayerRef.current.get(feature) ||
-      (featureId != null ? featureLayerByIdRef.current.get(String(featureId)) : null);
-    const latlng = getLayerCenterLatLng(layer, fallbackLatLng);
+    const latlng = getFeatureLatLng(feature, fallbackLatLng);
 
     if (!latlng) return;
 
-    const point = mapRef.current.latLngToContainerPoint(latlng);
+    const point = getPopupAnchorPoint(mapRef.current, latlng);
     const popupId = getPopupId(feature);
+    if (!point) return;
 
     setPopups((current) => {
       const existingIndex = current.findIndex((popup) => popup.id === popupId);
@@ -459,9 +566,9 @@ export default function MapPage() {
         ];
       }
 
-      return [...current, nextPopup];
+      return isMobile ? [nextPopup] : [...current, nextPopup];
     });
-  }, []);
+  }, [getFeatureLatLng, getPopupAnchorPoint, isMobile]);
 
   const handleMapViewportChange = useCallback((map) => {
     handleViewportChange(map);
@@ -480,11 +587,22 @@ export default function MapPage() {
       mouseout: () => setHoveredFeature(null),
       click: (event) => {
         setSelectedFeature(feature);
+        setSelectedFeatureId(getPopupId(feature));
         event.originalEvent?.stopPropagation();
-        openFeaturePopup(feature, event.latlng);
+        if (!isMobile) {
+          openFeaturePopup(feature, event.latlng);
+          return;
+        }
+
+        setPopups([]);
+        window.clearTimeout(popupTimeoutRef.current);
+        const latlng = panMobileFeatureIntoView(feature, event.latlng);
+        popupTimeoutRef.current = window.setTimeout(() => {
+          openFeaturePopup(feature, latlng);
+        }, 300);
       },
     });
-  }, [openFeaturePopup]);
+  }, [isMobile, openFeaturePopup, panMobileFeatureIntoView]);
 
   const applyWeightChange = (field, rawValue, syncInput = true) => {
     let newValue = Number(rawValue);
@@ -544,6 +662,21 @@ export default function MapPage() {
     })));
   }, [language, updatePopupAnchor]);
 
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !hasActivePlan || !isMobile) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      mapContainerRef.current?.scrollIntoView({
+        behavior: "auto",
+        block: "center",
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [authLoading, hasActivePlan, isAuthenticated, isMobile]);
+
   const handleTop3Click = useCallback((item) => {
     const feature = item.feature;
 
@@ -552,11 +685,29 @@ export default function MapPage() {
     }
 
     setSelectedFeature(feature);
+    setSelectedFeatureId(getPopupId(feature));
+    window.clearTimeout(popupTimeoutRef.current);
 
-    window.setTimeout(() => {
-      openFeaturePopup(feature);
-    }, 0);
-  }, [openFeaturePopup]);
+    if (!isMobile) {
+      window.setTimeout(() => {
+        openFeaturePopup(feature);
+      }, 0);
+      return;
+    }
+
+    setPopups([]);
+    mapContainerRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+
+    popupTimeoutRef.current = window.setTimeout(() => {
+      const latlng = panMobileFeatureIntoView(feature);
+      window.setTimeout(() => {
+        openFeaturePopup(feature, latlng);
+      }, 300);
+    }, 350);
+  }, [isMobile, openFeaturePopup, panMobileFeatureIntoView]);
 
   if (authLoading) {
     return <div className="loading">{t("mapAccessCheck")}</div>;
@@ -585,7 +736,11 @@ export default function MapPage() {
       <div className="layout">
         <div className="map-column">
           <div className="map-shell">
-            <div className="map-container" style={{ position: "relative" }}>
+            <div
+              ref={mapContainerRef}
+              className="map-container"
+              style={{ position: "relative" }}
+            >
               <MapContainer
                 ref={mapRef}
                 center={[55.2, 23.9]}
@@ -614,11 +769,12 @@ export default function MapPage() {
                   t={t}
                   isMobile={isMobile}
                   toggleFullscreen={toggleFullscreen}
+                  fullscreenKey={fullscreenKey}
                 />
               </MapContainer>
               {popups.length > 0 && (
                 <div className="feature-popup-layer">
-                  <PopupConnectorLines popups={popups} />
+                  {!isMobile && <PopupConnectorLines popups={popups} isMobile={isMobile} />}
                   {popups.map((popup) => (
                     <DraggableInfoPopup
                       key={popup.id}
@@ -630,8 +786,9 @@ export default function MapPage() {
                       )))}
                       onClose={() => {
                         setPopups((current) => current.filter((item) => item.id !== popup.id));
-                        if (selectedFeature === popup.feature) {
+                        if (selectedFeature === popup.feature || selectedFeatureId === popup.id) {
                           setSelectedFeature(null);
+                          setSelectedFeatureId(null);
                         }
                       }}
                     />

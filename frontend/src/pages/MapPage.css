@@ -660,6 +660,8 @@
 
   .weights-panel {
     order: 4;
+    max-height: none;
+    overflow: visible;
   }
 
   .top3-panel {
@@ -762,12 +764,14 @@
   .feature-popup-layer {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(0, 0, 0, 0.24);
     z-index: 1999;
   }
 
   .feature-popup-lines {
     display: none;
+    position: fixed;
+    z-index: 0;
   }
 
   .feature-popup-header {
@@ -791,6 +795,10 @@
 }
 
 @media (max-width: 767px) {
+  body.map-fullscreen-lock {
+    overflow: hidden;
+  }
+
   .fullscreen-btn {
     position: absolute;
     bottom: 14px;
@@ -815,18 +823,37 @@
 
   .map-container:fullscreen {
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     border-radius: 0;
   }
 
   .map-container:fullscreen .leaflet-container {
-    height: 100vh;
+    height: 100dvh;
   }
 
   .map-container:-webkit-full-screen {
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     border-radius: 0;
+  }
+
+  .map-container.is-map-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 3000;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+
+  .map-container.is-map-fullscreen .leaflet-container {
+    height: 100dvh !important;
+  }
+
+  .map-container.is-map-fullscreen .fullscreen-btn {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: max(14px, env(safe-area-inset-right));
   }
 }
 
