@@ -7,7 +7,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { translatePlaceName } from "../features/map/formatters";
 import "./PlanAccess.css";
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 const PLAN_CONTENT = {
   county_day: {
