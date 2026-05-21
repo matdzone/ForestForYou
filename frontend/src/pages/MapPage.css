@@ -1,6 +1,9 @@
 .content {
   position: relative;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background:
     radial-gradient(circle at top left, rgba(61, 122, 88, 0.10), transparent 34%),
@@ -11,10 +14,11 @@
 }
 
 .layout {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 420px);
   gap: clamp(8px, 0.9vw, 18px);
   align-items: stretch;
-  height: calc(100dvh - clamp(72px, 5.2vw, 108px));
+  flex: 1 1 auto;
   min-height: 0;
   width: 100%;
   margin: 0;
@@ -23,24 +27,25 @@
 }
 
 .map-column {
-  flex: 2.05 1 0;
   min-width: 0;
+  min-height: 0;
 }
 
 .info-column {
-  flex: 0 0 clamp(320px, 19vw, 440px);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, auto) minmax(180px, 1fr);
   gap: clamp(6px, 0.55vw, 10px);
   min-width: 320px;
   height: 100%;
+  min-height: 0;
 }
 
 .map-shell {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(6px, 0.55vw, 10px);
   height: 100%;
+  min-height: 0;
 }
 
 .map-container {
@@ -84,9 +89,8 @@
 }
 
 .legend {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: clamp(5px, 0.45vw, 8px);
   font-size: clamp(11px, 0.7vw, 13px);
 }
@@ -96,8 +100,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-width: min(150px, 19%);
-  flex: 1 1 min(150px, 19%);
+  min-width: 0;
   padding: clamp(5px, 0.45vw, 8px) clamp(6px, 0.5vw, 10px);
   border-radius: 8px;
   background: rgba(43, 94, 69, 0.04);
@@ -490,35 +493,55 @@
   box-shadow: 0 10px 24px rgba(24, 55, 39, 0.12);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .content {
+    height: auto;
+    min-height: 100dvh;
     overflow: visible;
   }
 
   .layout {
-    flex-direction: column;
+    grid-template-columns: 1fr;
     height: auto;
-    min-height: calc(100dvh - 72px);
+    min-height: 0;
     width: 100%;
-    padding: 16px;
+    padding: clamp(10px, 1.5vw, 16px);
   }
 
   .info-column {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.75fr) minmax(280px, 1fr) minmax(280px, 1fr);
+    align-items: stretch;
+    gap: clamp(8px, 1vw, 14px);
     min-width: unset;
     height: auto;
     width: 100%;
   }
 
+  .map-shell {
+    height: auto;
+  }
+
   .map-container {
-    height: clamp(360px, 52dvh, 620px);
+    height: clamp(380px, 56dvh, 660px);
     min-height: 0;
     flex: none;
   }
+
+  .top3-panel {
+    min-height: clamp(210px, 28dvh, 320px);
+  }
+
+  .weight-descriptions {
+    max-height: clamp(54px, 9dvh, 96px);
+    overflow: auto;
+  }
 }
 
-@media (max-height: 820px) and (min-width: 1101px) {
+@media (max-height: 820px) and (min-width: 1201px) {
   .layout {
-    height: calc(100dvh - 86px);
+    gap: 8px;
+    padding: 8px;
   }
 
   .card {
@@ -532,27 +555,66 @@
   .top3-btn {
     padding: 5px 9px;
   }
+
+  .top3-item {
+    padding: 7px;
+    gap: 8px;
+  }
+
+  .weight-descriptions {
+    max-height: 56px;
+    overflow: auto;
+  }
 }
 
-@media (max-width: 760px) {
+@media (min-width: 768px) and (max-width: 1024px) {
+  .info-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
+  .top3-panel {
+    grid-column: 1 / -1;
+    max-height: clamp(260px, 34dvh, 420px);
+  }
+}
+
+@media (max-width: 767px) {
   .map-container,
   .card {
     border-radius: 8px;
   }
 
   .map-container {
-    min-height: 360px;
-    height: 58dvh;
+    min-height: 340px;
+    height: clamp(340px, 56dvh, 540px);
   }
 
   .layout {
+    display: flex;
+    flex-direction: column;
     margin: 0;
-    padding: 16px;
+    padding: clamp(8px, 3vw, 14px);
     gap: 10px;
   }
 
+  .map-column {
+    display: contents;
+  }
+
+  .map-shell {
+    display: contents;
+  }
+
+  .legend-card {
+    order: 1;
+  }
+
+  .map-container {
+    order: 2;
+  }
+
   .info-column {
+    display: contents;
     min-width: 0;
     flex-basis: auto;
     width: 100%;
@@ -562,13 +624,40 @@
 
   .legend {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 6px;
   }
 
   .legend-row {
     min-width: unset;
-    flex: 1;
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .legend-left {
+    gap: 6px;
+  }
+
+  .legend-score {
+    font-size: 10px;
+  }
+
+  .status-card {
+    order: 3;
+  }
+
+  .weights-panel {
+    order: 4;
+  }
+
+  .top3-panel {
+    order: 5;
+    min-height: 0;
+    max-height: min(420px, 46dvh);
+  }
+
+  .top3-list {
+    max-height: inherit;
   }
 
   .weight-input-wrap {
@@ -590,6 +679,11 @@
     width: calc(100% - 20px);
     max-width: 320px;
   }
+
+  .weight-descriptions {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 480px) {
@@ -602,7 +696,7 @@
   }
 
   .card {
-    padding: 12px;
+    padding: 10px;
   }
 
   .status-sub {
@@ -620,11 +714,16 @@
   }
 
   .top3-item {
-    flex-direction: column;
+    gap: 8px;
   }
 
   .top3-rank {
     align-self: flex-start;
+  }
+
+  .top3-title,
+  .top3-score {
+    font-size: 12px;
   }
 }
 
@@ -632,7 +731,7 @@
 /* POPUP LANGELIS TELEFONE PER VISĄ EKRANĄ */
 /* ============================================ */
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .feature-popup-card {
     position: fixed !important;
     bottom: 0 !important;
@@ -679,7 +778,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .fullscreen-btn {
     position: absolute;
     bottom: 14px;
@@ -719,7 +818,7 @@
   }
 }
 
-@media (min-width: 761px) {
+@media (min-width: 768px) {
   .fullscreen-btn {
     display: none;
   }

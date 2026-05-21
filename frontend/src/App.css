@@ -92,6 +92,7 @@ a {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .nav-link {
@@ -100,6 +101,7 @@ a {
   color: #355d46;
   font-size: clamp(13px, 0.95vw, 14px);
   font-weight: 700;
+  white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
@@ -184,7 +186,6 @@ a {
 @media (max-width: 760px) {
   .topbar-inner {
     padding: 12px 14px;
-    flex-direction: column;
     align-items: flex-start;
   }
 
@@ -198,6 +199,7 @@ a {
     justify-content: flex-start;
     flex-wrap: wrap;
     width: 100%;
+    gap: 8px;
   }
 
   .brand-title {

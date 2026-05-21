@@ -112,11 +112,21 @@ function MapResizeHandler() {
   const map = useMap();
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
+    const invalidateMapSize = () => {
       map.invalidateSize();
-    }, 0);
+    };
 
-    return () => window.clearTimeout(timeoutId);
+    const timeoutId = window.setTimeout(invalidateMapSize, 0);
+    const container = map.getContainer();
+    const resizeObserver = new ResizeObserver(invalidateMapSize);
+    resizeObserver.observe(container);
+    window.addEventListener("resize", invalidateMapSize);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", invalidateMapSize);
+    };
   }, [map]);
 
   return null;
