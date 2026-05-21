@@ -94,7 +94,7 @@ const translations = {
       soil: "Dirvožemio tekstūra, pH, reljefas ir akmenuotumas. Aukštesnė reikšmė rodo palankesnes dirvožemio sąlygas.",
       road: "Skaičiuojamas pagal atstumą iki artimiausio valstybinio kelio. Kuo kelias arčiau, tuo aukštesnis kelių indeksas."
     },
-    weightsNote: "Per didelė reikšmė automatiškai apribojama, kad bendra suma neviršytų 100. Langeliai su mažesne nei 20 % miško dalimi nerodomi.",
+    weightsNote: "Per didelė reikšmė automatiškai apribojama, jog bendra suma neviršytų 100. Langeliai su mažesne nei 20 % miško dalimi nerodomi.",
     top3: "Top 3 vietos",
     noTop3: "Šiuo metu nėra pakankamai duomenų.",
     rank: "vieta",
