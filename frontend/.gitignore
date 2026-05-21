@@ -26,3 +26,4 @@ dist-ssr
 frontend/.env.local
 frontend/.env
 backend/.env
+backend/app/db_config.py
