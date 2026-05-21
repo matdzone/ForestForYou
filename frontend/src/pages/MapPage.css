@@ -532,9 +532,15 @@
     min-height: clamp(210px, 28dvh, 320px);
   }
 
-  .weight-descriptions {
-    max-height: clamp(54px, 9dvh, 96px);
+  .weights-panel {
+    min-height: 0;
+    max-height: clamp(220px, 32dvh, 360px);
     overflow: auto;
+  }
+
+  .weight-descriptions {
+    max-height: none;
+    overflow: visible;
   }
 }
 
@@ -561,9 +567,15 @@
     gap: 8px;
   }
 
-  .weight-descriptions {
-    max-height: 56px;
+  .weights-panel {
+    min-height: 0;
+    max-height: clamp(210px, 38dvh, 320px);
     overflow: auto;
+  }
+
+  .weight-descriptions {
+    max-height: none;
+    overflow: visible;
   }
 }
 

@@ -58,7 +58,7 @@ class MainLogicTests(unittest.TestCase):
         token_value = main.jwt.encode({"sub": "a@example.com"}, main.SECRET_KEY, algorithm=main.ALGORITHM)
         with self.assertRaises(HTTPException) as ctx:
             main.get_current_user(SimpleNamespace(credentials=token_value), FakeDB(result=None))
-        self.assertEqual(ctx.exception.detail, "User not found")
+        self.assertEqual(ctx.exception.detail, "Naudotojas nerastas.")
 
     def test_create_payment_intent_and_status_delegate_to_stripe(self):
         intent = SimpleNamespace(client_secret="secret", id="pi_123")
@@ -82,18 +82,31 @@ class MainLogicTests(unittest.TestCase):
 
         self.assertEqual(ctx.exception.status_code, 400)
 
-    def test_record_purchase_creates_new_active_plan_and_disables_existing(self):
+    def test_record_purchase_rejects_different_active_plan(self):
         current_user = SimpleNamespace(id=5)
-        existing_plan = SimpleNamespace(is_active=True)
+        existing_plan = SimpleNamespace(plan_id="county_day", is_active=True)
         db = FakeDB(result=None, results=[existing_plan])
+        request = main.PurchaseRequest(plan_id="lithuania_day", transaction_id="tx")
+
+        with self.assertRaises(HTTPException) as ctx:
+            asyncio.run(main.record_purchase(request, db=db, current_user=current_user))
+
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertTrue(existing_plan.is_active)
+        self.assertEqual(db.added, [])
+        self.assertEqual(db.commits, 0)
+
+    def test_record_purchase_creates_new_active_plan_when_no_other_plan_is_active(self):
+        current_user = SimpleNamespace(id=5)
+        db = FakeDB(result=None, results=[])
         request = main.PurchaseRequest(plan_id="lithuania_day", transaction_id="tx")
 
         result = asyncio.run(main.record_purchase(request, db=db, current_user=current_user))
 
         self.assertEqual(result, {"success": True})
-        self.assertFalse(existing_plan.is_active)
         self.assertEqual(len(db.added), 1)
         self.assertEqual(db.added[0].user_id, 5)
+        self.assertEqual(db.added[0].plan_id, "lithuania_day")
         self.assertEqual(db.added[0].transaction_id, "tx")
         self.assertEqual(db.commits, 1)
 
@@ -118,7 +131,7 @@ class MainLogicTests(unittest.TestCase):
 
         result = asyncio.run(main.get_user_plans(db=db, current_user=SimpleNamespace(id=1)))
 
-        self.assertEqual(result, {"purchased_plans": ["active"]})
+        self.assertEqual(result, {"purchased_plans": ["active"], "active_plan": "active"})
         self.assertFalse(expired.is_active)
         self.assertEqual(db.commits, 1)
 

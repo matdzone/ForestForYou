@@ -48,3 +48,7 @@ backend/data/exports/
 .DS_Store
 Thumbs.db
 .vscode/settings.json
+
+frontend/.env.local
+frontend/.env
+backend/.env

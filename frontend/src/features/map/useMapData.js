@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import proj4 from "proj4";
-import { fetchGridData } from "../../services/mapApi";
+import { fetchGridData } from "../../services/mapApi.js";
 
 proj4.defs("EPSG:4326", "+proj=longlat +datum=WGS84 +no_defs");
 proj4.defs(
@@ -8,7 +8,7 @@ proj4.defs(
   "+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +units=m +no_defs"
 );
 
-function buildTopThree(features) {
+export function buildTopThree(features) {
   return [...features]
     .filter((feature) => feature.properties?.final_score != null)
     .sort((a, b) => b.properties.final_score - a.properties.final_score)
@@ -26,7 +26,7 @@ function buildTopThree(features) {
     }));
 }
 
-function buildRequestKey(preferredLayer, bbox, weights, county) {
+export function buildRequestKey(preferredLayer, bbox, weights, county) {
   return [
     preferredLayer,
     bbox,
@@ -37,7 +37,7 @@ function buildRequestKey(preferredLayer, bbox, weights, county) {
   ].join("|");
 }
 
-function mapBoundsToBbox(map) {
+export function mapBoundsToBbox(map) {
   const bounds = map.getBounds();
   const sw = bounds.getSouthWest();
   const ne = bounds.getNorthEast();

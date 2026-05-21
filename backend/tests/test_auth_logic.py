@@ -131,7 +131,7 @@ class AuthServiceTests(unittest.TestCase):
                 auth_service.create_password_reset_token(db, request)
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertEqual(ctx.exception.detail, "El. paÅ¡tas nerastas duomenÅ³ bazÄ—je.")
+        self.assertEqual(ctx.exception.detail, "El. paštas nerastas duomenų bazėje.")
         self.assertEqual(db.commits, 0)
 
     def test_create_password_reset_token_updates_user_and_commits(self):
@@ -165,12 +165,12 @@ class AuthServiceTests(unittest.TestCase):
         with patch.object(auth_service, "clear_password_reset_state") as mocked_clear:
             response = auth_service.reset_user_password(
                 db,
-                ResetPasswordRequest(token="token", new_password="naujas"),
+                ResetPasswordRequest(token="token", new_password="Naujas1!"),
             )
 
-        mocked_clear.assert_called_once_with(user, "naujas")
+        mocked_clear.assert_called_once_with(user, "Naujas1!")
         self.assertEqual(db.commits, 1)
-        self.assertEqual(response, {"message": "SlaptaÅ¾odis pakeistas sÄ—kmingai."})
+        self.assertEqual(response, {"message": "Slaptažodis pakeistas sėkmingai."})
 
 
 if __name__ == "__main__":

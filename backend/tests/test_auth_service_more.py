@@ -121,7 +121,7 @@ class AuthServiceMoreTests(unittest.TestCase):
 
         self.assertEqual(
             response,
-            {"message": "Paskyra sukurta sÄ—kmingai. Dabar galite prisijungti.", "user_id": 42},
+            {"message": "Paskyra sukurta sėkmingai. Dabar galite prisijungti.", "user_id": 42},
         )
         self.assertEqual(db.commits, 1)
         self.assertEqual(db.added[0].email, "a@example.com")
