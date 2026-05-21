@@ -30,7 +30,7 @@ const translations = {
     password: "Slaptažodis",
     forgotPassword: "Pamiršote slaptažodį?",
     newAccount: "Nauja paskyra",
-    invalidEmail: "Įveskite korektišką el. pašto adresą.",
+    invalidEmail: "Įveskite teisingą el. pašto adresą.",
     passwordRequired: "Įveskite slaptažodį.",
     loginSuccess: "Prisijungta sėkmingai.",
     accountCreated: "Paskyra sukurta sėkmingai.",
