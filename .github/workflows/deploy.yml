@@ -1,0 +1,62 @@
+name: CI/CD Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - Registration
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Frontend install and build
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Check frontend API paths
+        working-directory: frontend
+        run: |
+          if grep -R "localhost:8000" src; then
+            echo "ERROR: localhost API URL found in frontend"
+            exit 1
+          fi
+
+          if grep -R "/api/api" src; then
+            echo "ERROR: duplicated /api/api path found"
+            exit 1
+          fi
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Backend install and import check
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          python -m compileall app
+          python -c "from app.main import app; print('Backend import OK')"
+
+      - name: Deploy to server
+        if: github.ref == 'refs/heads/main'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            cd /srv/MISKO-PRODUKTAS
+            ./deploy.sh
