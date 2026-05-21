@@ -89,7 +89,7 @@ const translations = {
     soil: "Dirvožemis",
     roads: "Keliai",
     weightsSum: "Svorių suma",
-    weightsNote: "Per didelė reikšmė automatiškai apribojama, kad bendra suma neviršytų 100. Langeliai su mažesne nei 20 % miško dalimi nerodomi.",
+    weightsNote: "Per didelė reikšmė automatiškai apribojama, jog bendra suma neviršytų 100. Langeliai su mažesne nei 20 % miško dalimi nerodomi.",
     top3: "Top 3 vietos",
     noTop3: "Šiuo metu nėra pakankamai duomenų.",
     rank: "vieta",
