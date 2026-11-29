@@ -2,14 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  buildFeaturePopupContent,
   formatValue,
+  getFeaturePopupRows,
   getForestRating,
-  getIndexRating,
   getLayerName,
-  getRestrictionsRating,
-  getRoadRating,
-  getSoilRating,
+  getScoreRating,
   translateForestType,
   translatePlaceName,
 } from "./formatters.js";
@@ -28,61 +25,79 @@ test("formatValue formats numbers and missing values", () => {
 });
 
 test("rating helpers return expected threshold labels", () => {
-  assert.equal(getIndexRating(0.8), "Labai tinkama");
-  assert.equal(getIndexRating(0.8, "en"), "Highly suitable");
-  assert.equal(getIndexRating(0.6), "Tinkama");
-  assert.equal(getIndexRating(0.4), "Vidutinė vertė");
-  assert.equal(getIndexRating(0.2), "Ribota vertė");
-  assert.equal(getIndexRating(0.1), "Netinkama");
+  assert.equal(getScoreRating(1), "Labai tinkama");
+  assert.equal(getScoreRating(0.8), "Labai tinkama");
+  assert.equal(getScoreRating(0.8, "en"), "Highly suitable");
+  assert.equal(getScoreRating(0.6), "Tinkama");
+  assert.equal(getScoreRating(0.4), "Vidutinė vertė");
+  assert.equal(getScoreRating(0.2), "Ribota vertė");
+  assert.equal(getScoreRating(0.2, "en"), "Limited potential");
+  assert.equal(getScoreRating(0.1), "Netinkama");
 
-  assert.match(getForestRating(0.9), /^Labai daug/);
+  assert.equal(getForestRating(0.9), "Labai daug miško");
   assert.equal(getForestRating(0.9, "en"), "Very high forest coverage");
-  assert.equal(getRestrictionsRating(1), "Labai tinkama");
-  assert.equal(getRestrictionsRating(1, "en"), "Highly suitable");
-  assert.equal(getRestrictionsRating(0.6), "Tinkama");
-  assert.equal(getSoilRating(0.6), "Tinkama");
-  assert.equal(getRoadRating(0.2), "Ribota vertė");
-  assert.equal(getRoadRating(0.2, "en"), "Limited potential");
+  assert.equal(getForestRating(0.5), "Vidutiniškai daug miško");
+  assert.equal(getForestRating(0), "Labai mažai miško");
 });
 
 test("translates known map values for English UI", () => {
   assert.equal(translateForestType("Lapuočių miškai", "en"), "Deciduous forests");
   assert.equal(translatePlaceName("Panevėžio apskritis", "en", "county"), "Panevezys county");
-  assert.equal(translatePlaceName("Klaipėdos r. sav.", "en", "municipality"), "Klaipeda district municipality");
+  assert.equal(
+    translatePlaceName("Klaipėdos r. sav.", "en", "municipality"),
+    "Klaipeda district municipality",
+  );
 });
 
-test("buildFeaturePopupContent renders formatted values and fallbacks", () => {
-  const html = buildFeaturePopupContent({
+test("getFeaturePopupRows formats values and falls back for missing ones", () => {
+  const { title, rows } = getFeaturePopupRows({
     layer: "coarse",
     final_score: 0.72,
     forest_pct: 0.456,
     restrictions_index: 0.9,
     soil_index: 0.5,
-    road_score: 0.3,
   });
 
-  assert.match(html, /Abstraktus rodymas/);
-  assert.match(html, /0.72/);
-  assert.match(html, /45.60%/);
-  assert.match(html, /Savivaldyb/);
+  assert.equal(title, "Abstraktus rodymas");
+  assert.deepEqual(
+    rows.map(({ label, value, detail }) => [label, value, detail]),
+    [
+      ["Miško tipas", "-", undefined],
+      ["Savivaldybė", "-", undefined],
+      ["Apskritis", "-", undefined],
+      ["Investicinis indeksas", "0.72", "Tinkama"],
+      ["Miško dalis pateiktame plote", "45.60%", "Vidutiniškai daug miško"],
+      ["Miško veiklos ribojimų indeksas", "0.90", "Labai tinkama"],
+      ["Dirvožemio indeksas", "0.50", "Vidutinė vertė"],
+      ["Kelių indeksas", "-", "-"],
+    ],
+  );
 });
 
-test("buildFeaturePopupContent renders English labels and ratings", () => {
-  const html = buildFeaturePopupContent({
-    layer: "coarse",
-    final_score: 0.72,
-    forest_pct: 0.456,
-    forest_type: "Spygliuočių miškai",
-    municipality: "Vilniaus r. sav.",
-    county: "Vilniaus apskritis",
-    restrictions_index: 0.9,
-    soil_index: 0.5,
-    road_score: 0.3,
-  }, "en");
+test("getFeaturePopupRows renders English labels and ratings", () => {
+  const { title, rows } = getFeaturePopupRows(
+    {
+      layer: "coarse",
+      final_score: 0.72,
+      forest_pct: 0.456,
+      forest_type: "Spygliuočių miškai",
+      municipality: "Vilniaus r. sav.",
+      county: "Vilniaus apskritis",
+      road_score: 0.3,
+    },
+    "en",
+  );
 
-  assert.match(html, /Abstract view/);
-  assert.match(html, /Forest type/);
-  assert.match(html, /Coniferous forests/);
-  assert.match(html, /Vilnius county/);
-  assert.match(html, /Suitable/);
+  assert.equal(title, "Abstract view");
+  assert.deepEqual(
+    rows.slice(0, 4).map(({ label, value }) => [label, value]),
+    [
+      ["Forest type", "Coniferous forests"],
+      ["Municipality", "Vilnius district municipality"],
+      ["County", "Vilnius county"],
+      ["Investment index", "0.72"],
+    ],
+  );
+  assert.equal(rows.at(-1).detailLabel, "Accessibility");
+  assert.equal(rows.at(-1).detail, "Limited potential");
 });

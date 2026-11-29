@@ -1,6 +1,5 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from app.services import query_service
 
@@ -62,7 +61,7 @@ class QueryServiceTests(unittest.TestCase):
                 "municipality": "Vilnius",
                 "county": "Vilniaus apskritis",
                 "final_score": 0.72,
-                "geom_json": "{\"type\": \"Point\", \"coordinates\": [25.0, 54.7]}",
+                "geom_json": '{"type": "Point", "coordinates": [25.0, 54.7]}',
             }
         )
 
@@ -93,7 +92,7 @@ class QueryServiceTests(unittest.TestCase):
                 "municipality": "Raseinių r. sav.",
                 "county": None,
                 "final_score": 0.72,
-                "geom_json": "{\"type\": \"Point\", \"coordinates\": [23.1, 55.4]}",
+                "geom_json": '{"type": "Point", "coordinates": [23.1, 55.4]}',
             }
         )
 
@@ -101,33 +100,46 @@ class QueryServiceTests(unittest.TestCase):
 
         self.assertEqual(feature["properties"]["county"], "Kauno apskritis")
 
-    def test_summarize_scores_counts_buckets(self):
-        features = [
-            {"properties": {"final_score": 0.9}},
-            {"properties": {"final_score": 0.5}},
-            {"properties": {"final_score": 0.1}},
-        ]
+    def test_serialize_stats_rounds_and_omits_bounds_of_an_empty_result(self):
+        row = SimpleNamespace(
+            _mapping={
+                "count": 3,
+                "green": 1,
+                "yellow": 1,
+                "red": 1,
+                "avg_score": 0.50004,
+                "min_score": 0.1,
+                "max_score": 0.90006,
+            }
+        )
+        empty_row = SimpleNamespace(
+            _mapping={
+                "count": 0,
+                "green": 0,
+                "yellow": 0,
+                "red": 0,
+                "avg_score": None,
+                "min_score": None,
+                "max_score": None,
+            }
+        )
 
-        summary = query_service.summarize_scores(features)
-
-        self.assertEqual(summary["count"], 3)
-        self.assertEqual(summary["green"], 1)
-        self.assertEqual(summary["yellow"], 1)
-        self.assertEqual(summary["red"], 1)
-        self.assertEqual(summary["min_score"], 0.1)
-        self.assertEqual(summary["max_score"], 0.9)
-
-    def test_query_stats_wraps_summary(self):
-        with patch.object(
-            query_service,
-            "query_grid",
-            return_value={"features": [{"properties": {"final_score": 0.8}}]},
-        ):
-            stats = query_service.query_stats(layer_name="detail")
-
-        self.assertEqual(stats["layer"], "detail")
-        self.assertEqual(stats["count"], 1)
-        self.assertEqual(stats["green"], 1)
+        self.assertEqual(
+            query_service.serialize_stats(row),
+            {
+                "count": 3,
+                "green": 1,
+                "yellow": 1,
+                "red": 1,
+                "avg_score": 0.5,
+                "min_score": 0.1,
+                "max_score": 0.9001,
+            },
+        )
+        self.assertEqual(
+            query_service.serialize_stats(empty_row),
+            {"count": 0, "green": 0, "yellow": 0, "red": 0, "avg_score": 0.0},
+        )
 
 
 if __name__ == "__main__":

@@ -20,6 +20,12 @@ export async function resetPassword(payload) {
   return response.data;
 }
 
+export async function refreshToken() {
+  const response = await API.post("/refresh-token", {});
+  return response.data;
+}
+
+// Backend messages that can be shown in the selected language.
 const AUTH_DETAIL_KEYS = new Map([
   ["Neteisingas prisijungimo tokenas.", "authInvalidToken"],
   ["Naudotojas nerastas.", "authUserNotFound"],
@@ -27,6 +33,7 @@ const AUTH_DETAIL_KEYS = new Map([
     "Slaptažodis turi būti bent 8 simbolių, turėti bent vieną didžiąją raidę, bent vieną skaičių ir bent vieną specialų simbolį.",
     "strongPassword",
   ],
+  ["Įveskite vardą ir pavardę.", "authNameRequired"],
   ["Naudotojas su šiuo el. pašto adresu jau egzistuoja.", "authEmailExists"],
   ["Neteisingas el. paštas arba slaptažodis.", "authInvalidCredentials"],
   ["El. paštas nerastas duomenų bazėje.", "authEmailNotFound"],
@@ -41,18 +48,18 @@ const AUTH_DETAIL_KEYS = new Map([
   ["Input should be a valid string", "invalidRequest"],
 ]);
 
-function translateDetail(detail, t) {
-  const translationKey = AUTH_DETAIL_KEYS.get(detail);
-  return translationKey && t ? t(translationKey) : detail;
+export function translateAuthMessage(message, t) {
+  const translationKey = AUTH_DETAIL_KEYS.get(message);
+  return translationKey && t ? t(translationKey) : message;
 }
 
 export function getAuthErrorMessage(error, fallbackMessage, t) {
   const detail = error.response?.data?.detail;
 
   if (Array.isArray(detail)) {
-    const translatedMessages = detail.map((item) => translateDetail(item.msg, t));
+    const translatedMessages = detail.map((item) => translateAuthMessage(item.msg, t));
     return [...new Set(translatedMessages)].join(" ");
   }
 
-  return detail ? translateDetail(detail, t) : fallbackMessage;
+  return detail ? translateAuthMessage(detail, t) : fallbackMessage;
 }

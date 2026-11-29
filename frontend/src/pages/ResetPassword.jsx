@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import PageTopbar from "../components/PageTopbar";
+import AuthLayout from "../components/AuthLayout";
+import FormField from "../components/FormField";
+import FormMessages from "../components/FormMessages";
 import { useLanguage } from "../context/LanguageContext";
 import { getAuthErrorMessage, requestPasswordReset } from "../services/authApi";
-import "./ResetPassword.css";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from "../utils/validation";
 
 export default function ResetPassword() {
   const { t } = useLanguage();
@@ -19,7 +19,7 @@ export default function ResetPassword() {
     setMessage("");
     setError("");
 
-    if (!EMAIL_PATTERN.test(email.trim())) {
+    if (!isValidEmail(email)) {
       setError(t("invalidEmail"));
       return;
     }
@@ -37,42 +37,29 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="reset-page">
-      <PageTopbar />
+    <AuthLayout title={t("resetPasswordTitle")} intro={t("resetPasswordIntro")}>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <FormField
+          label={t("email")}
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
+          placeholder={t("emailPlaceholder")}
+        />
 
-      <div className="reset-content">
-        <div className="reset-card">
-          <h1>{t("resetPasswordTitle")}</h1>
-          <p>{t("resetPasswordIntro")}</p>
+        <FormMessages error={error} success={message} />
 
-          <form className="reset-form" onSubmit={handleSubmit} noValidate>
-            <label className="reset-label">
-              {t("email")}
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
-                placeholder="vardas@example.com"
-              />
-            </label>
+        <button type="submit" className="primary-btn" disabled={submitting}>
+          {submitting ? t("processing") : t("sendResetLink")}
+        </button>
+      </form>
 
-            {error && <div className="form-message error">{error}</div>}
-            {message && <div className="form-message success">{message}</div>}
-
-            <button type="submit" className="primary-btn" style={{ width: "100%" }} disabled={submitting}>
-              {submitting ? t("processing") : t("sendResetLink")}
-            </button>
-          </form>
-
-          <div className="reset-actions">
-            <NavLink to="/login" className="secondary-btn" style={{ width: "100%" }}>
-              {t("backToLogin")}
-            </NavLink>
-          </div>
-        </div>
+      <div className="auth-actions">
+        <NavLink to="/login" className="secondary-btn">
+          {t("backToLogin")}
+        </NavLink>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

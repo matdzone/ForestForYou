@@ -1,55 +1,52 @@
 # Python
+venv/
 .venv/
 __pycache__/
 *.pyc
-
-# Data (SVARBU - nes dideli failai!)
-data/processed/
-data/exports/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-
-# Env
-.env
-
-# Node (just in case)
-node_modules/
-dist/
-
-# Python
-backend/.venv/
-__pycache__/
-*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Node
-frontend/node_modules/
-frontend/dist/
+node_modules/
+dist/
+coverage/
 
-# Raw GIS data
-data/raw/
-backend/data/raw/
+# GIS data and generated cache (large files)
+/data/
+/backend/data/
+*.gdb/
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.sbn
+*.sbx
+*.parquet
 
-# Generated processed/cache data
-data/processed/
-backend/data/processed/
-data/exports/
-backend/data/exports/
+# Database dumps (migrations in backend/migrations are kept)
+/*.sql
+*.dump
+*.backup
 
 # Local env / secrets
 .env
 *.env
+.env.local
+backend/app/db_config.py
 
-# OS / editor
+# Logs
+*.log
+
+# OS / editor / tools
 .DS_Store
 Thumbs.db
 .vscode/settings.json
-
-frontend/.env.local
-frontend/.env
-backend/.env
-backend/app/db_config.py
+.idea/
+*.swp
+.claude/settings.local.json

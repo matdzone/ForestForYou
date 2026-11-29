@@ -1,22 +1,21 @@
-const API_BASE = import.meta.env.VITE_API_URL || "/api";
+import { API } from "../api.js";
 
 export async function fetchGridData({ layer, bbox, weights, county }) {
-  const params = new URLSearchParams({
-    layer,
-    bbox,
-    w_restr: String(weights.restrictions),
-    w_soil: String(weights.soil),
-    w_road: String(weights.road),
+  const response = await API.get("/grid", {
+    params: {
+      layer,
+      bbox,
+      w_restr: weights.restrictions,
+      w_soil: weights.soil,
+      w_road: weights.road,
+      ...(county && { county }),
+    },
   });
+  return response.data;
+}
 
-  if (county) {
-    params.set("county", county);
-  }
-
-  const response = await fetch(`${API_BASE}/grid?${params.toString()}`);
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
-  return response.json();
+export async function fetchCounties() {
+  const response = await API.get("/counties");
+  const items = response.data?.items;
+  return Array.isArray(items) ? items : [];
 }

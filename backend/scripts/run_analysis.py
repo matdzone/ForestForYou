@@ -1,62 +1,33 @@
+"""Usage: python scripts/run_analysis.py [coarse|detail|both]"""
+
 import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from app.config import (
-    DEFAULT_COARSE_GRID_SIZE_M,
-    DEFAULT_COARSE_TILE_SIZE_M,
-    DEFAULT_DETAIL_GRID_SIZE_M,
-    DEFAULT_DETAIL_TILE_SIZE_M,
-    DEFAULT_SIMPLIFY_TOL_M,
-    MAX_WORKERS,
-)
+from app.config import DEFAULT_SIMPLIFY_TOL_M, MAX_WORKERS
 from app.services.pipeline import process_analysis
 
+LAYERS = ("coarse", "detail")
 
-def run_coarse():
-    print("[RUN] coarse analysis")
+
+def run(layer_name: str) -> None:
+    print(f"[RUN] {layer_name} analysis")
     result = process_analysis(
-        layer_name="coarse",
-        grid_size=DEFAULT_COARSE_GRID_SIZE_M,
-        tile_size=DEFAULT_COARSE_TILE_SIZE_M,
+        layer_name=layer_name,
+        grid_size=None,
+        tile_size=None,
         simplify_tol_m=DEFAULT_SIMPLIFY_TOL_M,
-        max_workers=8,
+        max_workers=MAX_WORKERS,
         clear_cache=True,
         bbox=None,
     )
-    print("[DONE] coarse")
+    print(f"[DONE] {layer_name}")
     print(result)
-
-
-def run_detail():
-    print("[RUN] detail analysis")
-    result = process_analysis(
-        layer_name="detail",
-        grid_size=DEFAULT_DETAIL_GRID_SIZE_M,
-        tile_size=DEFAULT_DETAIL_TILE_SIZE_M,
-        simplify_tol_m=DEFAULT_SIMPLIFY_TOL_M,
-        max_workers=8,
-        clear_cache=True,
-        bbox=None,
-    )
-    print("[DONE] detail")
-    print(result)
-
-
-def run_both():
-    run_coarse()
-    run_detail()
 
 
 if __name__ == "__main__":
-    mode = "both"
-    if len(sys.argv) > 1:
-        mode = sys.argv[1].lower()
+    mode = sys.argv[1].lower() if len(sys.argv) > 1 else "both"
 
-    if mode == "coarse":
-        run_coarse()
-    elif mode == "detail":
-        run_detail()
-    else:
-        run_both()
+    for layer in [mode] if mode in LAYERS else LAYERS:
+        run(layer)

@@ -1,0 +1,18 @@
+:root {
+  --color-text: #1f3529;
+  --color-heading: #173a2d;
+  --color-text-muted: #607569;
+  --color-primary: #2f6b4d;
+  --color-brand-dark: #0d3828;
+  --color-success: #245c42;
+  --color-danger: #b85454;
+
+  --gradient-primary: linear-gradient(135deg, #255c42, #4a8f69);
+  --gradient-primary-light: linear-gradient(135deg, #2f6b4d, #5f9470);
+  --page-background:
+    radial-gradient(circle at top left, rgba(61, 122, 88, 0.1), transparent 34%),
+    radial-gradient(circle at bottom right, rgba(129, 170, 143, 0.12), transparent 30%),
+    linear-gradient(180deg, #f7faf7 0%, #eef4ef 55%, #e7efe9 100%);
+
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.07);
+}

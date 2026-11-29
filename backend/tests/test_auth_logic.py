@@ -73,7 +73,9 @@ class AuthServiceTests(unittest.TestCase):
             last_name="Jonaitis",
         )
 
-        with patch.object(auth_service, "create_access_token", return_value="jwt-token") as mocked_token:
+        with patch.object(
+            auth_service, "create_access_token", return_value="jwt-token"
+        ) as mocked_token:
             response = auth_service.build_login_response(user)
 
         mocked_token.assert_called_once_with(data={"sub": "matas@example.com"})
@@ -110,11 +112,13 @@ class AuthServiceTests(unittest.TestCase):
         )
         request = LoginRequest(username="matas@example.com", password="sekretas")
 
-        with patch.object(auth_service, "get_user_by_login", return_value=user) as mocked_get_user, patch.object(
-            auth_service, "verify_password", return_value=True
-        ) as mocked_verify, patch.object(
-            auth_service, "build_login_response", return_value={"access_token": "abc"}
-        ) as mocked_build:
+        with (
+            patch.object(auth_service, "get_user_by_login", return_value=user) as mocked_get_user,
+            patch.object(auth_service, "verify_password", return_value=True) as mocked_verify,
+            patch.object(
+                auth_service, "build_login_response", return_value={"access_token": "abc"}
+            ) as mocked_build,
+        ):
             result = auth_service.login_user(FakeDB(), request)
 
         mocked_get_user.assert_called_once()
@@ -135,12 +139,19 @@ class AuthServiceTests(unittest.TestCase):
         self.assertEqual(db.commits, 0)
 
     def test_create_password_reset_token_updates_user_and_commits(self):
-        user = SimpleNamespace(email="matas@example.com", reset_token=None, reset_token_expires=None)
+        user = SimpleNamespace(
+            email="matas@example.com", reset_token=None, reset_token_expires=None
+        )
         db = FakeDB()
 
-        with patch.object(auth_service, "get_user_by_login", return_value=user), patch.object(
-            auth_service, "assign_password_reset_token", return_value="reset-token"
-        ) as mocked_assign, patch.object(auth_service, "send_password_reset_email") as mocked_send:
+        with (
+            patch.object(auth_service, "FRONTEND_URL", "https://forestforyou.eu/"),
+            patch.object(auth_service, "get_user_by_login", return_value=user),
+            patch.object(
+                auth_service, "assign_password_reset_token", return_value="reset-token"
+            ) as mocked_assign,
+            patch.object(auth_service, "send_password_reset_email") as mocked_send,
+        ):
             response = auth_service.create_password_reset_token(
                 db,
                 ForgotPasswordRequest(username="matas@example.com"),

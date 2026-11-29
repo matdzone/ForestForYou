@@ -1,13 +1,9 @@
-import os
-
 import requests
-from dotenv import load_dotenv
 
-load_dotenv()
+from app.config import BREVO_API_KEY, MAIL_FROM, MAIL_FROM_NAME
 
-BREVO_API_KEY = os.getenv("BREVO_API_KEY")
-MAIL_FROM = os.getenv("MAIL_FROM", "no-reply@forestforyou.eu")
-MAIL_FROM_NAME = os.getenv("MAIL_FROM_NAME", "ForestForYou")
+BREVO_EMAIL_URL = "https://api.brevo.com/v3/smtp/email"
+REQUEST_TIMEOUT_SECONDS = 15
 
 
 def send_email(to_email: str, subject: str, html_content: str) -> None:
@@ -15,7 +11,7 @@ def send_email(to_email: str, subject: str, html_content: str) -> None:
         raise RuntimeError("BREVO_API_KEY is missing")
 
     response = requests.post(
-        "https://api.brevo.com/v3/smtp/email",
+        BREVO_EMAIL_URL,
         headers={
             "accept": "application/json",
             "api-key": BREVO_API_KEY,
@@ -30,7 +26,7 @@ def send_email(to_email: str, subject: str, html_content: str) -> None:
             "subject": subject,
             "htmlContent": html_content,
         },
-        timeout=15,
+        timeout=REQUEST_TIMEOUT_SECONDS,
     )
 
     if response.status_code >= 400:

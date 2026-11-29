@@ -32,8 +32,14 @@ test("buildTopThree sorts by score, ranks results, and skips missing scores", ()
 
   const top3 = buildTopThree(features);
 
-  assert.deepEqual(top3.map((item) => item.rank), [1, 2, 3]);
-  assert.deepEqual(top3.map((item) => item.score), [0.9, 0.7, 0.5]);
+  assert.deepEqual(
+    top3.map((item) => item.rank),
+    [1, 2, 3],
+  );
+  assert.deepEqual(
+    top3.map((item) => item.score),
+    [0.9, 0.7, 0.5],
+  );
   assert.equal(top3[0].forestType, "Spygliuociu miskai");
   assert.equal(top3[0].municipality, "Kauno r. sav.");
   assert.equal(top3[0].county, "Kauno apskritis");

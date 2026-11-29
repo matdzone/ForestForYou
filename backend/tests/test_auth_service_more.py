@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from app.schemas_auth import RegisterRequest, ResetPasswordRequest
 from app.services import auth_service
+from app.utils.time import utc_now
 
 
 class FakeDB:
@@ -59,12 +60,16 @@ class AuthServiceMoreTests(unittest.TestCase):
 
         self.assertEqual(token, "tok")
         self.assertEqual(user.reset_token, "tok")
-        self.assertGreater(user.reset_token_expires, datetime.utcnow() + timedelta(hours=23))
+        self.assertGreater(user.reset_token_expires, utc_now() + timedelta(hours=23))
 
     def test_clear_password_reset_state_hashes_and_clears_token(self):
-        user = SimpleNamespace(hashed_password="old", reset_token="tok", reset_token_expires=datetime.utcnow())
+        user = SimpleNamespace(
+            hashed_password="old", reset_token="tok", reset_token_expires=utc_now()
+        )
 
-        with patch.object(auth_service, "get_password_hash", return_value="new-hash") as mocked_hash:
+        with patch.object(
+            auth_service, "get_password_hash", return_value="new-hash"
+        ) as mocked_hash:
             auth_service.clear_password_reset_state(user, "new-password")
 
         mocked_hash.assert_called_once_with("new-password")
@@ -73,7 +78,9 @@ class AuthServiceMoreTests(unittest.TestCase):
         self.assertIsNone(user.reset_token_expires)
 
     def test_decode_username_from_token_rejects_missing_subject(self):
-        token = auth_service.jwt.encode({"anything": "else"}, auth_service.SECRET_KEY, algorithm=auth_service.ALGORITHM)
+        token = auth_service.jwt.encode(
+            {"anything": "else"}, auth_service.SECRET_KEY, algorithm=auth_service.ALGORITHM
+        )
 
         with self.assertRaises(HTTPException) as ctx:
             auth_service.decode_username_from_token(token)
@@ -81,7 +88,9 @@ class AuthServiceMoreTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 401)
 
     def test_get_current_user_from_token_rejects_missing_user(self):
-        token = auth_service.jwt.encode({"sub": "a@example.com"}, auth_service.SECRET_KEY, algorithm=auth_service.ALGORITHM)
+        token = auth_service.jwt.encode(
+            {"sub": "a@example.com"}, auth_service.SECRET_KEY, algorithm=auth_service.ALGORITHM
+        )
 
         with self.assertRaises(HTTPException) as ctx:
             auth_service.get_current_user_from_token(FakeDB(result=None), token)
@@ -112,10 +121,13 @@ class AuthServiceMoreTests(unittest.TestCase):
         )
         db = FakeDB()
 
-        with patch.object(auth_service, "get_user_by_email", return_value=None), patch.object(
-            auth_service,
-            "get_password_hash",
-            return_value="hashed",
+        with (
+            patch.object(auth_service, "get_user_by_email", return_value=None),
+            patch.object(
+                auth_service,
+                "get_password_hash",
+                return_value="hashed",
+            ),
         ):
             response = auth_service.register_user(db, request)
 

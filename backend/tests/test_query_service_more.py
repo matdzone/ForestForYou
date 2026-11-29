@@ -36,7 +36,7 @@ class FakeEngine:
     def __init__(self, rows):
         self.conn = FakeConnection(rows)
 
-    def begin(self):
+    def connect(self):
         return self.conn
 
 
@@ -46,14 +46,29 @@ class QueryServiceMoreTests(unittest.TestCase):
         self.assertEqual(query_service.classify(0.33), "YELLOW")
         self.assertEqual(query_service.classify(0.32), "RED")
 
-    def test_get_metadata_counts_rows(self):
-        row = SimpleNamespace(_mapping={"cnt": 12})
+    def test_query_stats_aggregates_in_the_database(self):
+        row = SimpleNamespace(
+            _mapping={
+                "count": 1,
+                "green": 1,
+                "yellow": 0,
+                "red": 0,
+                "avg_score": 0.8,
+                "min_score": 0.8,
+                "max_score": 0.8,
+            }
+        )
         engine = FakeEngine([row])
 
         with patch.object(query_service, "engine", engine):
-            result = query_service.get_metadata("coarse")
+            stats = query_service.query_stats(layer_name="detail", county="Kauno apskritis")
 
-        self.assertEqual(result, {"ok": True, "layer": "coarse", "count": 12})
+        sql, params = engine.conn.calls[0]
+        self.assertNotIn("ST_AsGeoJSON", str(sql))
+        self.assertEqual(params["county"], "Kauno apskritis")
+        self.assertEqual(stats["layer"], "detail")
+        self.assertEqual(stats["green"], 1)
+        self.assertEqual(stats["avg_score"], 0.8)
 
     def test_query_grid_executes_and_serializes_rows(self):
         row = SimpleNamespace(
@@ -94,23 +109,25 @@ class QueryServiceMoreTests(unittest.TestCase):
 
     def test_query_distribution_handles_missing_row_and_values(self):
         with patch.object(query_service, "engine", FakeEngine([])):
-            self.assertEqual(query_service.query_distribution("coarse"), {"layer": "coarse", "count": 0})
+            self.assertEqual(
+                query_service.query_distribution("coarse"), {"layer": "coarse", "count": 0}
+            )
 
         row = SimpleNamespace(
             _mapping={
                 "cnt": 2,
-                "forest_min": 0.2,
-                "forest_max": 0.8,
-                "forest_avg": 0.5,
-                "restr_min": None,
-                "restr_max": None,
-                "restr_avg": None,
-                "soil_min": 0.1,
-                "soil_max": 0.9,
-                "soil_avg": 0.4,
-                "road_min": 0.3,
-                "road_max": 0.7,
-                "road_avg": 0.5,
+                "forest_pct_min": 0.2,
+                "forest_pct_max": 0.8,
+                "forest_pct_avg": 0.5,
+                "restrictions_index_min": None,
+                "restrictions_index_max": None,
+                "restrictions_index_avg": None,
+                "soil_index_min": 0.1,
+                "soil_index_max": 0.9,
+                "soil_index_avg": 0.4,
+                "road_score_min": 0.3,
+                "road_score_max": 0.7,
+                "road_score_avg": 0.5,
             }
         )
 

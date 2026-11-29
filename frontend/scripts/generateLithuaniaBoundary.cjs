@@ -5,7 +5,9 @@ const inputPath = process.argv[2];
 const outputPath = path.resolve(__dirname, "../src/features/map/lithuaniaBoundary.js");
 
 if (!inputPath) {
-  console.error("Usage: node frontend/scripts/generateLithuaniaBoundary.cjs <ne_10m_admin_0_countries.geojson>");
+  console.error(
+    "Usage: node frontend/scripts/generateLithuaniaBoundary.cjs <ne_10m_admin_0_countries.geojson>",
+  );
   process.exit(1);
 }
 
@@ -28,7 +30,8 @@ if (!lithuania) {
   process.exit(1);
 }
 
-const samePoint = (a, b) => a && b && Math.abs(a[0] - b[0]) < 1e-12 && Math.abs(a[1] - b[1]) < 1e-12;
+const samePoint = (a, b) =>
+  a && b && Math.abs(a[0] - b[0]) < 1e-12 && Math.abs(a[1] - b[1]) < 1e-12;
 
 const distance = (a, b) => {
   const avgLat = ((a[1] + b[1]) / 2) * (Math.PI / 180);
@@ -37,15 +40,9 @@ const distance = (a, b) => {
   return Math.hypot(dx, dy);
 };
 
-const interpolate = (a, b, ratio) => [
-  a[0] + (b[0] - a[0]) * ratio,
-  a[1] + (b[1] - a[1]) * ratio,
-];
+const interpolate = (a, b, ratio) => [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio];
 
-const roundCoord = ([lng, lat]) => [
-  Number(lng.toFixed(6)),
-  Number(lat.toFixed(6)),
-];
+const roundCoord = ([lng, lat]) => [Number(lng.toFixed(6)), Number(lat.toFixed(6))];
 
 const resampleClosedRing = (ring, targetCount) => {
   const openRing = samePoint(ring[0], ring[ring.length - 1]) ? ring.slice(0, -1) : ring.slice();
@@ -63,7 +60,9 @@ const resampleClosedRing = (ring, targetCount) => {
   const samples = [];
   for (let sampleIndex = 0; sampleIndex < targetCount; sampleIndex += 1) {
     const target = (sampleIndex / targetCount) * perimeter;
-    const segment = segments.find((candidate) => target <= candidate.from + candidate.length) || segments[segments.length - 1];
+    const segment =
+      segments.find((candidate) => target <= candidate.from + candidate.length) ||
+      segments[segments.length - 1];
     const ratio = segment.length === 0 ? 0 : (target - segment.from) / segment.length;
     samples.push(roundCoord(interpolate(segment.start, segment.end, ratio)));
   }
@@ -87,16 +86,14 @@ const geometry = {
       : resamplePolygon(lithuania.geometry.coordinates),
 };
 
-const maskRings =
-  geometry.type === "MultiPolygon"
-    ? geometry.coordinates.flatMap((polygon) => polygon.map((ring) => ring.map(([lng, lat]) => [lat, lng])))
-    : geometry.coordinates.map((ring) => ring.map(([lng, lat]) => [lat, lng]));
-
 const feature = {
   type: "Feature",
   properties: {
     name: "Lithuania",
-    source: lithuania.properties?.boundarySource || lithuania.properties?.source || "Lithuania ADM0 boundary",
+    source:
+      lithuania.properties?.boundarySource ||
+      lithuania.properties?.source ||
+      "Lithuania ADM0 boundary",
     contour: "high-density perimeter interpolation",
   },
   geometry,
@@ -109,10 +106,9 @@ const contents = [
   "// omitted because maximum positional accuracy is more important than a smaller contour.",
   `export const LITHUANIA_BOUNDARY_GEOJSON = ${JSON.stringify(feature)};`,
   "",
-  `export const LITHUANIA_MASK_RINGS = ${JSON.stringify([[[-90, -180], [-90, 180], [90, 180], [90, -180]], ...maskRings])};`,
-  "",
 ].join("\n");
 
 fs.writeFileSync(outputPath, contents);
 console.log(`Wrote ${outputPath}`);
-console.log(`Rings: ${maskRings.map((ring) => ring.length).join(", ")}`);
+const rings = geometry.type === "MultiPolygon" ? geometry.coordinates.flat() : geometry.coordinates;
+console.log(`Rings: ${rings.map((ring) => ring.length).join(", ")}`);

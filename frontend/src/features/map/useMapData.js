@@ -2,39 +2,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import proj4 from "proj4";
 import { fetchGridData } from "../../services/mapApi.js";
 
+const FETCH_DEBOUNCE_MS = 450;
+const DETAIL_MIN_ZOOM = 10;
+const TOP_COUNT = 3;
+
 proj4.defs("EPSG:4326", "+proj=longlat +datum=WGS84 +no_defs");
 proj4.defs(
   "EPSG:3346",
-  "+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +units=m +no_defs"
+  "+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +units=m +no_defs",
 );
 
 export function buildTopThree(features) {
   return [...features]
     .filter((feature) => feature.properties?.final_score != null)
     .sort((a, b) => b.properties.final_score - a.properties.final_score)
-    .slice(0, 3)
+    .slice(0, TOP_COUNT)
     .map((feature, index) => ({
       rank: index + 1,
       score: feature.properties.final_score,
-      layer: feature.properties.layer,
       forestType: feature.properties.forest_type || "-",
       municipality: feature.properties.municipality || "-",
       county: feature.properties.county || "-",
       feature,
-      geometry: feature.geometry,
-      properties: feature.properties,
     }));
 }
 
 export function buildRequestKey(preferredLayer, bbox, weights, county) {
-  return [
-    preferredLayer,
-    bbox,
-    weights.restrictions,
-    weights.soil,
-    weights.road,
-    county,
-  ].join("|");
+  return [preferredLayer, bbox, weights.restrictions, weights.soil, weights.road, county].join("|");
 }
 
 export function mapBoundsToBbox(map) {
@@ -46,122 +40,99 @@ export function mapBoundsToBbox(map) {
   return `${minx},${miny},${maxx},${maxy}`;
 }
 
+async function fetchLayer(preferredLayer, query) {
+  const data = await fetchGridData({ layer: preferredLayer, ...query });
+
+  // Detailed cells may be missing for a part of the map.
+  if (preferredLayer === "detail" && !data.features?.length) {
+    return { layer: "coarse", data: await fetchGridData({ layer: "coarse", ...query }) };
+  }
+
+  return { layer: preferredLayer, data };
+}
+
 export function useMapData(weights, selectedCounty) {
   const [geoData, setGeoData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [featureCount, setFeatureCount] = useState(0);
   const [currentLayer, setCurrentLayer] = useState("coarse");
-  const [coords, setCoords] = useState(null);
-  const [top3, setTop3] = useState([]);
   const [dataVersion, setDataVersion] = useState(0);
+  const [top3, setTop3] = useState([]);
   const debounceRef = useRef(null);
   const lastRequestKeyRef = useRef("");
   const requestIdRef = useRef(0);
   const mapRef = useRef(null);
 
-  const fetchLayerData = useCallback(async (map, currentWeights) => {
-    const preferredLayer = map.getZoom() >= 10 ? "detail" : "coarse";
-    const bbox = mapBoundsToBbox(map);
-    const requestKey = buildRequestKey(preferredLayer, bbox, currentWeights, selectedCounty);
+  const fetchMapData = useCallback(
+    async (map) => {
+      const preferredLayer = map.getZoom() >= DETAIL_MIN_ZOOM ? "detail" : "coarse";
+      const bbox = mapBoundsToBbox(map);
+      const requestKey = buildRequestKey(preferredLayer, bbox, weights, selectedCounty);
 
-    if (requestKey === lastRequestKeyRef.current) {
-      return;
-    }
+      if (requestKey === lastRequestKeyRef.current) {
+        return;
+      }
 
-    lastRequestKeyRef.current = requestKey;
-    const requestId = requestIdRef.current + 1;
-    requestIdRef.current = requestId;
-    setLoading(true);
+      lastRequestKeyRef.current = requestKey;
+      const requestId = requestIdRef.current + 1;
+      requestIdRef.current = requestId;
+      setLoading(true);
 
-    try {
-      let data = await fetchGridData({
-        layer: preferredLayer,
-        bbox,
-        weights: currentWeights,
-        county: selectedCounty,
-      });
-      let usedLayer = preferredLayer;
-
-      if (preferredLayer === "detail" && (!data.features || data.features.length === 0)) {
-        data = await fetchGridData({
-          layer: "coarse",
+      try {
+        const { layer, data } = await fetchLayer(preferredLayer, {
           bbox,
-          weights: currentWeights,
+          weights,
           county: selectedCounty,
         });
-        usedLayer = "coarse";
+
+        if (requestId !== requestIdRef.current) return;
+
+        setGeoData(data);
+        setCurrentLayer(layer);
+        setTop3(buildTopThree(data?.features || []));
+      } catch (error) {
+        if (requestId !== requestIdRef.current) return;
+
+        console.error("Fetch klaida:", error);
+        setGeoData(null);
+        setTop3([]);
       }
 
-      if (requestId !== requestIdRef.current) return;
-
-      setGeoData(data);
-      setFeatureCount(data?.features?.length || 0);
-      setCurrentLayer(usedLayer);
-      setTop3(data?.features?.length ? buildTopThree(data.features) : []);
       setDataVersion((version) => version + 1);
-    } catch (error) {
-      if (requestId !== requestIdRef.current) return;
-      console.error("Fetch klaida:", error);
-      setGeoData(null);
-      setFeatureCount(0);
-      setTop3([]);
-      setDataVersion((version) => version + 1);
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [selectedCounty]);
+      setLoading(false);
+    },
+    [selectedCounty, weights],
+  );
 
-  const handleViewportChange = useCallback((map) => {
-    mapRef.current = map;
-    if (debounceRef.current) {
+  const scheduleFetch = useCallback(
+    (map) => {
       clearTimeout(debounceRef.current);
-    }
+      debounceRef.current = setTimeout(() => fetchMapData(map), FETCH_DEBOUNCE_MS);
+    },
+    [fetchMapData],
+  );
 
-    debounceRef.current = setTimeout(() => {
-      fetchLayerData(map, weights);
-    }, 450);
-  }, [fetchLayerData, weights]);
+  const handleViewportChange = useCallback(
+    (map) => {
+      mapRef.current = map;
+      scheduleFetch(map);
+    },
+    [scheduleFetch],
+  );
 
-  const handleMouseMove = useCallback((latlng) => {
-    setCoords(latlng);
-  }, []);
-
+  // Reload the visible area when the weights or the county change.
   useEffect(() => {
-    if (!mapRef.current) {
-      return;
-    }
-
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-
-    debounceRef.current = setTimeout(() => {
-      fetchLayerData(mapRef.current, weights);
-    }, 450);
-  }, [weights, fetchLayerData]);
-
-  useEffect(() => {
-    lastRequestKeyRef.current = "";
     if (mapRef.current) {
-      fetchLayerData(mapRef.current, weights);
+      scheduleFetch(mapRef.current);
     }
-  }, [selectedCounty, fetchLayerData, weights]);
+  }, [scheduleFetch]);
 
-  useEffect(() => () => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-  }, []);
+  useEffect(() => () => clearTimeout(debounceRef.current), []);
 
   return {
-    coords,
     currentLayer,
     dataVersion,
-    featureCount,
+    featureCount: geoData?.features?.length || 0,
     geoData,
-    handleMouseMove,
     handleViewportChange,
     loading,
     top3,

@@ -1,4 +1,7 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from app import config
 
@@ -23,7 +26,21 @@ class ConfigLogicTests(unittest.TestCase):
             config.CACHE_COARSE_DIR / "tile_index.geojson",
         )
         self.assertEqual(config.get_status_path("coarse"), config.CACHE_COARSE_DIR / "status.json")
-        self.assertEqual(config.get_metadata_path("detail"), config.CACHE_DETAIL_DIR / "metadata.json")
+        self.assertEqual(
+            config.get_metadata_path("detail"), config.CACHE_DETAIL_DIR / "metadata.json"
+        )
+
+    def test_detail_tile_size_is_a_multiple_of_the_grid_size(self):
+        self.assertEqual(config.DEFAULT_DETAIL_TILE_SIZE_M % config.DEFAULT_DETAIL_GRID_SIZE_M, 0)
+        self.assertEqual(config.DEFAULT_COARSE_TILE_SIZE_M % config.DEFAULT_COARSE_GRID_SIZE_M, 0)
+
+    def test_cache_dirs_are_created_on_demand(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tiles_dir = Path(tmp) / "coarse" / "tiles"
+            with patch.object(config, "COARSE_TILES_DIR", tiles_dir):
+                self.assertFalse(tiles_dir.exists())
+                config.ensure_cache_dirs("coarse")
+                self.assertTrue(tiles_dir.is_dir())
 
 
 if __name__ == "__main__":
