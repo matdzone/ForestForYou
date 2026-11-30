@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildRequestKey, buildTopThree, mapBoundsToBbox } from "./useMapData.js";
+import {
+  bboxContains,
+  buildRequestKey,
+  buildTopThree,
+  featureBounds,
+  featuresInView,
+  mapBoundsToBbox,
+} from "./useMapData.js";
 
 function feature(id, score, extra = {}) {
   return {
@@ -81,4 +88,56 @@ test("mapBoundsToBbox converts leaflet bounds from EPSG:4326 to EPSG:3346", () =
   assert.ok(parts.every(Number.isFinite));
   assert.ok(parts[0] < parts[2]);
   assert.ok(parts[1] < parts[3]);
+});
+
+test("bboxContains decides whether loaded cells cover the new view", () => {
+  assert.equal(bboxContains("0,0,10,10", "2,2,8,8"), true);
+  assert.equal(bboxContains("0,0,10,10", "0,0,10,10"), true);
+  assert.equal(bboxContains("0,0,10,10", "-1,2,8,8"), false);
+  assert.equal(bboxContains("0,0,10,10", "2,2,8,11"), false);
+});
+
+function square(id, lng, lat) {
+  return {
+    id,
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [lng, lat],
+          [lng + 1, lat],
+          [lng + 1, lat + 1],
+          [lng, lat + 1],
+          [lng, lat],
+        ],
+      ],
+    },
+    properties: { final_score: 0.5 },
+  };
+}
+
+test("featureBounds handles polygons and multipolygons", () => {
+  assert.deepEqual(featureBounds(square("a", 20, 54)), [20, 54, 21, 55]);
+  assert.deepEqual(
+    featureBounds({
+      geometry: {
+        type: "MultiPolygon",
+        coordinates: [
+          square("a", 20, 54).geometry.coordinates,
+          square("b", 25, 56).geometry.coordinates,
+        ],
+      },
+    }),
+    [20, 54, 26, 57],
+  );
+});
+
+test("featuresInView keeps cells that are at least partly visible", () => {
+  const features = [square("inside", 22, 55), square("edge", 23.5, 55), square("outside", 30, 55)];
+  const boundsList = features.map(featureBounds);
+
+  assert.deepEqual(
+    featuresInView(features, boundsList, [21, 54, 24, 57]).map((feature) => feature.id),
+    ["inside", "edge"],
+  );
 });

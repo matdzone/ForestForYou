@@ -74,7 +74,7 @@ const lt = {
   mapLoading: "Kraunami žemėlapio duomenys...",
   status: "Būsena",
   dataReady: "Duomenys paruošti peržiūrai",
-  dataLoadingShort: "Kraunama duomenų ištrauka...",
+  dataLoadingShort: "Kraunami duomenys...",
   objectCount: "Objektų kiekis",
   legend: "Legenda",
   excellent: "Labai tinkama",

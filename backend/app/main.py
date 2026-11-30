@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from .api.payments import router as payments_router
 from .api.plans import router as plans_router
@@ -13,6 +14,8 @@ from .database import SessionLocal, init_db
 from .services.plan_service import deactivate_expired_plans
 
 EXPIRED_PLANS_CHECK_SECONDS = 3600
+# A fast level: higher levels shrink the map responses only a little more but cost more time.
+GZIP_LEVEL = 1
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +60,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Map responses are large and repetitive JSON; compressed they are about ten times smaller.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=GZIP_LEVEL)
 
 app.include_router(payments_router)
 app.include_router(plans_router)

@@ -71,7 +71,7 @@ const en = {
   mapLoading: "Loading map data...",
   status: "Status",
   dataReady: "Data is ready",
-  dataLoadingShort: "Loading data extract...",
+  dataLoadingShort: "Loading data...",
   objectCount: "Object count",
   legend: "Legend",
   excellent: "Highly suitable",

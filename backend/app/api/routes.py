@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from ..config import DEFAULT_SIMPLIFY_TOL_M, MAX_WORKERS
@@ -122,9 +122,12 @@ def grid(
     w_restr: float = DEFAULT_RESTRICTIONS_WEIGHT,
     w_soil: float = DEFAULT_SOIL_WEIGHT,
     w_road: float = DEFAULT_ROAD_WEIGHT,
+    compact: bool = Query(
+        default=False, description="Only the properties that the map shows, rounded"
+    ),
 ):
     with http_errors(400):
-        return query_grid(
+        feature_collection = query_grid(
             layer_name=layer,
             bbox=bbox,
             county=county,
@@ -134,7 +137,10 @@ def grid(
             w_restr=w_restr,
             w_soil=w_soil,
             w_road=w_road,
+            compact=compact,
         )
+    # The JSON is ready-made by the database; re-encoding it in Python would cost seconds.
+    return Response(content=feature_collection, media_type="application/json")
 
 
 @router.get("/stats")

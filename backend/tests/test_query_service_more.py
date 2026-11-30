@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.services import query_service
+from app.services import query_service, scoring
 
 
 class FakeResult:
@@ -14,6 +14,9 @@ class FakeResult:
 
     def fetchall(self):
         return self.rows
+
+    def scalar_one(self):
+        return self.rows[0]
 
 
 class FakeConnection:
@@ -42,9 +45,9 @@ class FakeEngine:
 
 class QueryServiceMoreTests(unittest.TestCase):
     def test_classify_thresholds(self):
-        self.assertEqual(query_service.classify(0.66), "GREEN")
-        self.assertEqual(query_service.classify(0.33), "YELLOW")
-        self.assertEqual(query_service.classify(0.32), "RED")
+        self.assertEqual(scoring.classify(0.66), "GREEN")
+        self.assertEqual(scoring.classify(0.33), "YELLOW")
+        self.assertEqual(scoring.classify(0.32), "RED")
 
     def test_query_stats_aggregates_in_the_database(self):
         row = SimpleNamespace(
@@ -70,36 +73,21 @@ class QueryServiceMoreTests(unittest.TestCase):
         self.assertEqual(stats["green"], 1)
         self.assertEqual(stats["avg_score"], 0.8)
 
-    def test_query_grid_executes_and_serializes_rows(self):
-        row = SimpleNamespace(
-            _mapping={
-                "id": 1,
-                "layer": "coarse",
-                "forest_pct": 0.7,
-                "tex_score": 50,
-                "dra_score": 60,
-                "ph_score": 70,
-                "reljef_score": 80,
-                "akmen_score": 90,
-                "soil_index_raw": 75,
-                "restrictions_index": 0.8,
-                "soil_index": 0.6,
-                "road_score": 0.5,
-                "forest_type": "A",
-                "municipality": "B",
-                "county": "C",
-                "final_score": 0.67,
-                "geom_json": '{"type":"Point","coordinates":[0,0]}',
-            }
-        )
-        engine = FakeEngine([row])
+    def test_query_grid_returns_the_json_built_by_the_database(self):
+        engine = FakeEngine(['{"type":"FeatureCollection","features":[]}'])
 
         with patch.object(query_service, "engine", engine):
-            result = query_service.query_grid(limit=5)
+            result = query_service.query_grid(limit=5, compact=True)
 
-        self.assertEqual(result["type"], "FeatureCollection")
-        self.assertEqual(result["features"][0]["properties"]["class"], "GREEN")
-        self.assertEqual(engine.conn.calls[0][1]["limit"], 5)
+        self.assertEqual(result, '{"type":"FeatureCollection","features":[]}')
+        (workers_sql, _), (sql, params) = engine.conn.calls
+        self.assertIn("max_parallel_workers_per_gather", str(workers_sql))
+        self.assertIn("LIMIT :limit", str(sql))
+        self.assertEqual(params["limit"], 5)
+        self.assertEqual(
+            (params["w_restr_rounded"], params["w_soil_rounded"], params["w_road_rounded"]),
+            (0.4, 0.3, 0.3),
+        )
 
     def test_get_counties_returns_strings(self):
         engine = FakeEngine([SimpleNamespace(_mapping={"county": "Vilniaus apskritis"})])

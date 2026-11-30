@@ -1,3 +1,4 @@
+import re
 import unittest
 from types import SimpleNamespace
 
@@ -42,63 +43,68 @@ class QueryServiceTests(unittest.TestCase):
         self.assertNotIn("LIMIT :limit", sql_without_limit)
         self.assertIn("LIMIT :limit", sql_with_limit)
 
-    def test_serialize_grid_feature_applies_defaults_and_classification(self):
-        row = SimpleNamespace(
-            _mapping={
-                "id": 11,
-                "layer": "coarse",
-                "forest_pct": None,
-                "tex_score": 55,
-                "dra_score": None,
-                "ph_score": 80,
-                "reljef_score": 60,
-                "akmen_score": 70,
-                "soil_index_raw": 65,
-                "restrictions_index": 0.8,
-                "soil_index": 0.6,
-                "road_score": 0.5,
-                "forest_type": "Spygliuociu miskai",
-                "municipality": "Vilnius",
-                "county": "Vilniaus apskritis",
-                "final_score": 0.72,
-                "geom_json": '{"type": "Point", "coordinates": [25.0, 54.7]}',
-            }
+    def test_grid_query_keeps_the_response_structure(self):
+        sql = query_service.build_grid_query(["layer = :layer"], limit=None)
+
+        self.assertEqual(
+            re.findall(r"'(\w+)', ", sql.split("'properties', json_build_object(")[1]),
+            [
+                "layer",
+                "forest_pct",
+                "tex_score",
+                "dra_score",
+                "ph_score",
+                "reljef_score",
+                "akmen_score",
+                "soil_index_raw",
+                "restrictions_index",
+                "soil_index",
+                "road_score",
+                "forest_type",
+                "municipality",
+                "county",
+                "final_score",
+                "class",
+                "weights",
+                "restrictions",
+                "soil",
+                "road",
+                "geometry",
+            ],
         )
+        self.assertIn('{"type":"FeatureCollection","features":[', sql)
+        self.assertIn("string_agg(", sql)
 
-        feature = query_service.serialize_grid_feature(row, 0.4, 0.3, 0.3)
+    def test_compact_grid_query_has_only_the_properties_of_the_map(self):
+        sql = query_service.build_grid_query(["layer = :layer"], limit=None, compact=True)
 
-        self.assertEqual(feature["id"], "11")
-        self.assertEqual(feature["properties"]["forest_pct"], 0.0)
-        self.assertEqual(feature["properties"]["class"], "GREEN")
-        self.assertEqual(feature["properties"]["weights"]["soil"], 0.3)
-        self.assertEqual(feature["geometry"]["type"], "Point")
-
-    def test_serialize_grid_feature_fills_missing_county_from_municipality(self):
-        row = SimpleNamespace(
-            _mapping={
-                "id": 12,
-                "layer": "detail",
-                "forest_pct": 0.5,
-                "tex_score": 55,
-                "dra_score": 55,
-                "ph_score": 55,
-                "reljef_score": 55,
-                "akmen_score": 55,
-                "soil_index_raw": 55,
-                "restrictions_index": 0.8,
-                "soil_index": 0.6,
-                "road_score": 0.5,
-                "forest_type": "Lapuočių miškai",
-                "municipality": "Raseinių r. sav.",
-                "county": None,
-                "final_score": 0.72,
-                "geom_json": '{"type": "Point", "coordinates": [23.1, 55.4]}',
-            }
+        self.assertEqual(
+            re.findall(r"'(\w+)', ", sql.split("'properties', json_build_object(")[1]),
+            [
+                "layer",
+                "forest_pct",
+                "restrictions_index",
+                "soil_index",
+                "road_score",
+                "forest_type",
+                "municipality",
+                "county",
+                "final_score",
+                "geometry",
+            ],
         )
+        self.assertIn("round((COALESCE(cells.forest_pct, 0))::numeric, 6)", sql)
+        self.assertNotIn("round((COALESCE(cells.final_score", sql)
 
-        feature = query_service.serialize_grid_feature(row, 0.4, 0.3, 0.3)
+    def test_missing_county_is_derived_from_the_municipality(self):
+        county_map = query_service.build_county_map_sql()
 
-        self.assertEqual(feature["properties"]["county"], "Kauno apskritis")
+        self.assertEqual(county_map.count("('"), 60)
+        self.assertIn("('Raseinių r. sav.', 'Kauno apskritis')", county_map)
+        self.assertIn(
+            "COALESCE(NULLIF(cells.county, ''), county_map.county)",
+            query_service.build_grid_query([], limit=None),
+        )
 
     def test_serialize_stats_rounds_and_omits_bounds_of_an_empty_result(self):
         row = SimpleNamespace(

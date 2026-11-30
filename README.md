@@ -78,7 +78,22 @@ kintamuoju `API_PROXY_TARGET`) ir, kaip ir gamybinis serveris, nuima `/api` prie
 
 ### 4. Duomenys
 
-GIS sluoksniai į git nekeliami. Keliai ir sluoksnių pavadinimai – `backend/app/config.py`.
+Greičiausias būdas – įkelti paruoštus žemėlapio langelius iš kitos duomenų bazės kopijos.
+Kopiją (`pg_dump` arba pgAdmin SQL failą su `INSERT` sakiniais) įdėkite į `data/forestdb.sql`.
+Aplankas `data/` į git nekeliamas.
+
+```bash
+cd backend
+python scripts/load_forest_cells.py --dry-run   # parodo, kas bus įkelta
+python scripts/load_forest_cells.py             # pakeičia forest_cells lentelę
+```
+
+Įkeliama tik `forest_cells` lentelė; naudotojai, planai ir mokėjimai iš kopijos praleidžiami,
+todėl lokalios paskyros lieka. Trūkstamos apskritys užpildomos pagal savivaldybę. Kitas failas
+nurodomas argumentu: `python scripts/load_forest_cells.py kelias/iki/kopijos.sql`.
+
+Duomenis taip pat galima sugeneruoti patiems iš GIS sluoksnių. Jie į git nekeliami, keliai ir
+sluoksnių pavadinimai – `backend/app/config.py`.
 
 ```bash
 cd backend

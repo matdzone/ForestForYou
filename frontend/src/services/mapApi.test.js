@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 globalThis.localStorage = { getItem: () => null, removeItem: () => {} };
 
 const { API } = await import("../api.js");
-const { fetchCounties, fetchGridData } = await import("./mapApi.js");
+const { fetchCounties, fetchGridData, isCancelledRequest } = await import("./mapApi.js");
 
 const QUERY = {
   layer: "detail",
@@ -39,7 +39,20 @@ test("fetchGridData builds query params and returns JSON", async (t) => {
     w_soil: "30",
     w_road: "30",
     county: "Vilniaus apskritis",
+    compact: "true",
   });
+});
+
+test("a cancelled request is recognised", async (t) => {
+  const requests = stubAdapter(t, () => ({ features: [] }));
+  const controller = new AbortController();
+  controller.abort();
+
+  await assert.rejects(fetchGridData({ ...QUERY, signal: controller.signal }), (error) =>
+    isCancelledRequest(error),
+  );
+  assert.equal(requests.length, 0);
+  assert.equal(isCancelledRequest(new Error("HTTP 500")), false);
 });
 
 test("fetchGridData leaves out an empty county", async (t) => {

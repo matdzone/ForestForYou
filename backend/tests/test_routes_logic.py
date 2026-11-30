@@ -70,9 +70,12 @@ class RoutesLogicTests(unittest.TestCase):
         self.assertIsNone(mocked_process.call_args.kwargs["tile_size"])
 
     def test_grid_stats_distribution_and_counties_delegate(self):
-        with patch.object(routes, "query_grid", return_value={"features": []}) as mocked_grid:
-            self.assertEqual(routes.grid(layer="coarse", bbox="1,2,3,4"), {"features": []})
+        with patch.object(routes, "query_grid", return_value='{"features":[]}') as mocked_grid:
+            response = routes.grid(layer="coarse", bbox="1,2,3,4", compact=True)
+        self.assertEqual(response.body, b'{"features":[]}')
+        self.assertEqual(response.media_type, "application/json")
         self.assertEqual(mocked_grid.call_args.kwargs["bbox"], "1,2,3,4")
+        self.assertTrue(mocked_grid.call_args.kwargs["compact"])
 
         with patch.object(routes, "query_stats", return_value={"count": 1}) as mocked_stats:
             self.assertEqual(routes.stats(layer="coarse", county="A"), {"count": 1})
