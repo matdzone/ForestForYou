@@ -1,21 +1,27 @@
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import PageTopbar from "../components/PageTopbar";
+import AuthLayout from "../components/AuthLayout";
+import FormField from "../components/FormField";
+import FormMessages from "../components/FormMessages";
 import { useLanguage } from "../context/LanguageContext";
 import { getAuthErrorMessage, resetPassword } from "../services/authApi";
-import "./ResetPassword.css";
+import { isStrongPassword } from "../utils/validation";
 
-const PASSWORD_PATTERN = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const REDIRECT_DELAY_MS = 900;
+
+// Some email clients move the query of the link after the hash.
+function useResetToken() {
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const hashQuery = location.hash.split("?")[1];
+
+  return searchParams.get("token") || new URLSearchParams(hashQuery).get("token");
+}
 
 export default function ResetPasswordConfirm() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { t } = useLanguage();
-  const [searchParams] = useSearchParams();
-  const hashSearch = location.hash.includes("?")
-    ? new URLSearchParams(location.hash.split("?")[1])
-    : null;
-  const token = searchParams.get("token") || hashSearch?.get("token");
+  const token = useResetToken();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,12 +33,7 @@ export default function ResetPasswordConfirm() {
     setError("");
     setMessage("");
 
-    if (!token) {
-      setError(t("resetTokenInvalid"));
-      return;
-    }
-
-    if (!PASSWORD_PATTERN.test(newPassword)) {
+    if (!isStrongPassword(newPassword)) {
       setError(t("strongPassword"));
       return;
     }
@@ -47,7 +48,7 @@ export default function ResetPasswordConfirm() {
     try {
       await resetPassword({ token, new_password: newPassword });
       setMessage(t("passwordChanged"));
-      window.setTimeout(() => navigate("/login"), 900);
+      window.setTimeout(() => navigate("/login"), REDIRECT_DELAY_MS);
     } catch (requestError) {
       setError(getAuthErrorMessage(requestError, t("expiredCodeGeneric"), t));
     } finally {
@@ -57,65 +58,42 @@ export default function ResetPasswordConfirm() {
 
   if (!token) {
     return (
-      <div className="reset-page">
-        <PageTopbar />
-        <div className="reset-content">
-          <div className="reset-card">
-            <h1>{t("errorTitle")}</h1>
-            <p>{t("resetTokenInvalidLong")}</p>
-            <NavLink to="/reset-password" className="primary-btn">
-              {t("tryAgain")}
-            </NavLink>
-          </div>
-        </div>
-      </div>
+      <AuthLayout title={t("errorTitle")} intro={t("resetTokenInvalidLong")}>
+        <NavLink to="/reset-password" className="primary-btn">
+          {t("tryAgain")}
+        </NavLink>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="reset-page">
-      <PageTopbar />
+    <AuthLayout title={t("newPasswordTitle")} intro={t("newPasswordIntro")}>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <FormField
+          label={t("newPassword")}
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={setNewPassword}
+          placeholder={t("newPassword")}
+        />
+        <FormField
+          label={t("repeatNewPassword")}
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          placeholder={t("repeatPassword")}
+        />
 
-      <div className="reset-content">
-        <div className="reset-card">
-          <h1>{t("newPasswordTitle")}</h1>
-          <p>{t("newPasswordIntro")}</p>
+        <div className="password-hint">{t("strongPassword")}</div>
 
-          <form className="reset-form" onSubmit={handleSubmit} noValidate>
-            <label className="reset-label">
-              {t("newPassword")}
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                required
-                minLength={8}
-                pattern="^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$"
-                placeholder={t("newPassword")}
-              />
-            </label>
+        <FormMessages error={error} success={message} />
 
-            <label className="reset-label">
-              {t("repeatNewPassword")}
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                required
-                placeholder={t("repeatPassword")}
-              />
-            </label>
-
-            <div className="password-hint">{t("strongPassword")}</div>
-            {error && <div className="form-message error">{error}</div>}
-            {message && <div className="form-message success">{message}</div>}
-
-            <button type="submit" className="primary-btn" style={{ width: "100%" }} disabled={submitting}>
-              {submitting ? t("processing") : t("changePassword")}
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
+        <button type="submit" className="primary-btn" disabled={submitting}>
+          {submitting ? t("processing") : t("changePassword")}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

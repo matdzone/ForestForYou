@@ -14,7 +14,6 @@
   gap: 18px;
 }
 
-.plan-card,
 .checkout-card {
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(35, 79, 59, 0.08);
@@ -23,24 +22,11 @@
   box-shadow: 0 18px 40px rgba(28, 51, 39, 0.08);
 }
 
-.plan-chip {
-  display: inline-flex;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: #e6f0e7;
-  color: #225238;
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 14px;
-}
-
-.plan-card h1,
 .checkout-card h2 {
   margin: 0 0 10px;
   color: #163527;
 }
 
-.plan-card p,
 .checkout-card p,
 .helper-text {
   margin: 0;
@@ -48,16 +34,10 @@
   line-height: 1.6;
 }
 
-.plan-price {
-  margin-top: 16px;
-  padding: 12px 0;
-  border-top: 1px solid rgba(37, 92, 66, 0.1);
-}
-
 .price-amount {
   font-size: clamp(26px, 2.2vw, 32px);
   font-weight: 800;
-  color: #2f6b4d;
+  color: var(--color-primary);
 }
 
 .price-period {
@@ -94,48 +74,9 @@
   justify-content: center;
 }
 
-.plan-actions .primary-btn,
 .plan-actions .secondary-btn {
   min-width: 180px;
-  text-align: center;
-  justify-content: center;
-}
-
-.primary-btn,
-.secondary-btn {
-  border: none;
-  border-radius: 12px;
-  padding: 12px 18px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
-}
-
-.primary-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: linear-gradient(135deg, #255c42, #4a8f69);
-  color: #fff;
-  box-shadow: 0 12px 28px rgba(37, 92, 66, 0.22);
-}
-
-.primary-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 16px 32px rgba(37, 92, 66, 0.28);
-}
-
-.secondary-btn {
-  background: rgba(255, 255, 255, 0.78);
-  color: #234f3b;
-  border: 1px solid rgba(37, 92, 66, 0.12);
-  backdrop-filter: blur(8px);
-}
-
-.secondary-btn:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.92);
+  margin-top: 16px;
 }
 
 .stripe-card-element {
@@ -149,7 +90,7 @@
 }
 
 .stripe-card-element:hover {
-  border-color: #2f6b4d;
+  border-color: var(--color-primary);
 }
 
 .stripe-card-element .StripeElement {
@@ -158,7 +99,7 @@
 }
 
 .stripe-error-message {
-  color: #b85454;
+  color: var(--color-danger);
   font-size: 14px;
   margin-bottom: 12px;
   text-align: center;
@@ -177,14 +118,16 @@
   min-width: 180px;
   width: auto;
   padding: 14px 24px;
-  background: linear-gradient(135deg, #2f6b4d, #5f9470);
+  background: var(--gradient-primary-light);
   color: white;
   border: none;
   border-radius: 12px;
   cursor: pointer;
   font-size: 16px;
   font-weight: bold;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .stripe-pay-btn:hover:not(:disabled) {
@@ -198,7 +141,7 @@
 }
 
 .stripe-error-container {
-  color: #b85454;
+  color: var(--color-danger);
   text-align: center;
   padding: 20px;
   background: rgba(184, 84, 84, 0.1);
@@ -240,7 +183,7 @@
 }
 
 .payment-error p {
-  color: #b85454;
+  color: var(--color-danger);
   font-size: 14px;
   margin: 0;
 }
@@ -253,22 +196,12 @@
   color: #6a5520;
 }
 
-.cancel-plan-btn {
-  margin-top: 14px;
-}
-
-.plan-chip.purchased-chip {
-  background: #2f6b4d;
-  color: white;
-}
-
 @media (max-width: 760px) {
   .plan-actions {
     flex-direction: column;
     align-items: center;
   }
 
-  .plan-actions .primary-btn,
   .plan-actions .secondary-btn,
   .stripe-pay-btn {
     width: 100%;
@@ -279,20 +212,10 @@
     width: 100%;
   }
 
-  .stripe-pay-btn {
-    width: 100%;
-    max-width: 300px;
-  }
-
-  .plan-card h1 {
-    font-size: 24px;
-  }
-
   .checkout-card h2 {
     font-size: 20px;
   }
 
-  .plan-card,
   .checkout-card {
     padding: 20px;
   }

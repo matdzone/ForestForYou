@@ -1,80 +1,61 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import PageTopbar from "../components/PageTopbar";
+import AuthLayout from "../components/AuthLayout";
+import FormField from "../components/FormField";
+import FormMessages from "../components/FormMessages";
 import { useLanguage } from "../context/LanguageContext";
-import { getAuthErrorMessage, registerUser } from "../services/authApi";
-import "./Register.css";
+import { getAuthErrorMessage, registerUser, translateAuthMessage } from "../services/authApi";
+import { isStrongPassword, isValidEmail } from "../utils/validation";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_PATTERN = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const REDIRECT_DELAY_MS = 800;
+
+const EMPTY_FORM = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  password: "",
+  confirmPassword: "",
+};
 
 export default function Register() {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const setField = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
+
   const validateForm = () => {
-    if (!firstName.trim()) {
-      return t("firstNameRequired");
-    }
-
-    if (!lastName.trim()) {
-      return t("lastNameRequired");
-    }
-
-    if (!EMAIL_PATTERN.test(email.trim())) {
-      return t("invalidEmail");
-    }
-
-    if (!PASSWORD_PATTERN.test(password)) {
-      return t("strongPassword");
-    }
-
-    if (password !== confirmPassword) {
-      return t("passwordsDoNotMatch");
-    }
-
+    if (!form.firstName.trim()) return t("firstNameRequired");
+    if (!form.lastName.trim()) return t("lastNameRequired");
+    if (!isValidEmail(form.email)) return t("invalidEmail");
+    if (!isStrongPassword(form.password)) return t("strongPassword");
+    if (form.password !== form.confirmPassword) return t("passwordsDoNotMatch");
     return "";
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setFormError("");
     setFormSuccess("");
 
     const validationError = validateForm();
-    if (validationError) {
-      setFormError(validationError);
-      return;
-    }
+    setFormError(validationError);
+    if (validationError) return;
 
     setSubmitting(true);
 
     try {
       const response = await registerUser({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.trim(),
-        password,
+        first_name: form.firstName.trim(),
+        last_name: form.lastName.trim(),
+        email: form.email.trim(),
+        password: form.password,
       });
-      setFormSuccess(
-        response.message
-          ? getAuthErrorMessage({ response: { data: { detail: response.message } } }, t("accountCreated"), t)
-          : t("accountCreated")
-      );
-      setFirstName("");
-      setLastName("");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
-      window.setTimeout(() => navigate("/login"), 800);
+      setFormSuccess(translateAuthMessage(response.message, t) || t("accountCreated"));
+      setForm(EMPTY_FORM);
+      window.setTimeout(() => navigate("/login"), REDIRECT_DELAY_MS);
     } catch (error) {
       setFormError(getAuthErrorMessage(error, t("genericError"), t));
     } finally {
@@ -83,89 +64,64 @@ export default function Register() {
   };
 
   return (
-    <div className="register-page">
-      <PageTopbar />
+    <AuthLayout variant="register" title={t("registerTitle")} intro={t("registerIntro")}>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <FormField
+          label={t("firstName")}
+          type="text"
+          autoComplete="given-name"
+          value={form.firstName}
+          onChange={setField("firstName")}
+          placeholder={t("firstName")}
+        />
+        <FormField
+          label={t("lastName")}
+          type="text"
+          autoComplete="family-name"
+          value={form.lastName}
+          onChange={setField("lastName")}
+          placeholder={t("lastName")}
+        />
+        <FormField
+          label={t("email")}
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          onChange={setField("email")}
+          placeholder={t("emailPlaceholder")}
+        />
+        <FormField
+          label={t("password")}
+          type="password"
+          autoComplete="new-password"
+          value={form.password}
+          onChange={setField("password")}
+          placeholder={t("password")}
+        />
+        <FormField
+          label={t("confirmPassword")}
+          type="password"
+          autoComplete="new-password"
+          value={form.confirmPassword}
+          onChange={setField("confirmPassword")}
+          placeholder={t("confirmPassword")}
+        />
 
-      <main className="register-content">
-        <div className="auth-card">
-          <h1>{t("registerTitle")}</h1>
-          <p>{t("registerIntro")}</p>
+        <div className="password-hint">{t("strongPassword")}</div>
 
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <label className="auth-label">
-              {t("firstName")}
-              <input
-                type="text"
-                value={firstName}
-                onChange={(event) => setFirstName(event.target.value)}
-                required
-                placeholder={t("firstName")}
-              />
-            </label>
+        <FormMessages error={formError} success={formSuccess} />
 
-            <label className="auth-label">
-              {t("lastName")}
-              <input
-                type="text"
-                value={lastName}
-                onChange={(event) => setLastName(event.target.value)}
-                required
-                placeholder={t("lastName")}
-              />
-            </label>
+        <button type="submit" className="primary-btn" disabled={submitting}>
+          {submitting ? t("processing") : t("createAccount")}
+        </button>
+      </form>
 
-            <label className="auth-label">
-              {t("email")}
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
-                placeholder="vardas@example.com"
-              />
-            </label>
-
-            <label className="auth-label">
-              {t("password")}
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                minLength={8}
-                pattern="^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$"
-                placeholder={t("password")}
-              />
-            </label>
-
-            <label className="auth-label">
-              {t("confirmPassword")}
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                required
-                placeholder={t("confirmPassword")}
-              />
-            </label>
-
-            <div className="password-hint">{t("strongPassword")}</div>
-
-            {formError && <div className="form-message error">{formError}</div>}
-            {formSuccess && <div className="form-message success">{formSuccess}</div>}
-
-            <button type="submit" className="primary-btn" disabled={submitting}>
-              {submitting ? t("processing") : t("createAccount")}
-            </button>
-          </form>
-
-          <div className="auth-bottom">
-            <p>{t("alreadyHaveAccount")}</p>
-            <NavLink to="/login" className="secondary-btn">{t("login")}</NavLink>
-          </div>
-        </div>
-      </main>
-    </div>
+      <div className="auth-actions">
+        <p>{t("alreadyHaveAccount")}</p>
+        <NavLink to="/login" className="secondary-btn">
+          {t("login")}
+        </NavLink>
+      </div>
+    </AuthLayout>
   );
 }

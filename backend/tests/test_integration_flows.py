@@ -1,22 +1,23 @@
-import asyncio
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest.mock import patch
 
 from fastapi import HTTPException
 from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from app import main
-from app.database import Base, PurchasedPlan, User
+from app.api import plans
+from app.models import Base, PurchasedPlan, User
 from app.schemas_auth import (
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
 )
+from app.schemas_payments import PurchaseRequest
 from app.services import auth_service
+from app.utils.time import utc_now
 
 
 class IntegrationFlowTests(unittest.TestCase):
@@ -81,7 +82,7 @@ class IntegrationFlowTests(unittest.TestCase):
         self.db.refresh(stored_user)
         reset_token = stored_user.reset_token
         self.assertTrue(reset_token)
-        self.assertGreater(stored_user.reset_token_expires, datetime.utcnow())
+        self.assertGreater(stored_user.reset_token_expires, utc_now())
 
         reset_result = auth_service.reset_user_password(
             self.db,
@@ -111,25 +112,25 @@ class IntegrationFlowTests(unittest.TestCase):
         )
         user = self.db.query(User).filter(User.email == "ieva@example.com").first()
 
-        first_purchase = main.PurchaseRequest(
+        first_purchase = PurchaseRequest(
             plan_id="lithuania_day",
             transaction_id="tx-first",
         )
-        result = asyncio.run(main.record_purchase(first_purchase, db=self.db, current_user=user))
+        result = plans.record_purchase(first_purchase, db=self.db, current_user=user)
 
         self.assertEqual(result, {"success": True})
         purchases = self.db.query(PurchasedPlan).filter(PurchasedPlan.user_id == user.id).all()
         self.assertEqual(len(purchases), 1)
         self.assertEqual(purchases[0].plan_id, "lithuania_day")
         self.assertTrue(purchases[0].is_active)
-        self.assertGreater(purchases[0].expires_at, datetime.now())
+        self.assertGreater(purchases[0].expires_at, utc_now())
 
-        conflicting_purchase = main.PurchaseRequest(
+        conflicting_purchase = PurchaseRequest(
             plan_id="county_day",
             transaction_id="tx-second",
         )
         with self.assertRaises(HTTPException) as ctx:
-            asyncio.run(main.record_purchase(conflicting_purchase, db=self.db, current_user=user))
+            plans.record_purchase(conflicting_purchase, db=self.db, current_user=user)
 
         self.assertEqual(ctx.exception.status_code, 409)
         self.assertEqual(
@@ -138,30 +139,30 @@ class IntegrationFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            asyncio.run(main.get_user_plans(db=self.db, current_user=user)),
+            plans.get_user_plans(db=self.db, current_user=user),
             {"purchased_plans": ["lithuania_day"], "active_plan": "lithuania_day"},
         )
         self.assertEqual(
-            asyncio.run(main.has_active_plan(db=self.db, current_user=user)),
+            plans.has_active_plan(db=self.db, current_user=user),
             {"has_active_plan": True},
         )
 
-        purchases[0].expires_at = datetime.now() - timedelta(hours=1)
+        purchases[0].expires_at = utc_now() - timedelta(hours=1)
         self.db.commit()
 
         self.assertEqual(
-            asyncio.run(main.has_active_plan(db=self.db, current_user=user)),
+            plans.has_active_plan(db=self.db, current_user=user),
             {"has_active_plan": False},
         )
         self.db.refresh(purchases[0])
         self.assertFalse(purchases[0].is_active)
 
-        renewed_purchase = main.PurchaseRequest(
+        renewed_purchase = PurchaseRequest(
             plan_id="lithuania_day",
             transaction_id="tx-renewed",
         )
         self.assertEqual(
-            asyncio.run(main.record_purchase(renewed_purchase, db=self.db, current_user=user)),
+            plans.record_purchase(renewed_purchase, db=self.db, current_user=user),
             {"success": True},
         )
         self.db.refresh(purchases[0])
@@ -169,7 +170,7 @@ class IntegrationFlowTests(unittest.TestCase):
         self.assertEqual(purchases[0].transaction_id, "tx-renewed")
 
         self.assertEqual(
-            asyncio.run(main.cancel_active_plan(db=self.db, current_user=user)),
+            plans.cancel_active_plan(db=self.db, current_user=user),
             {"success": True},
         )
         self.db.refresh(purchases[0])

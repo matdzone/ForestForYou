@@ -17,11 +17,14 @@ class EmailServiceTests(unittest.TestCase):
             status_code = 202
             text = ""
 
-        with patch.object(email_service, "BREVO_API_KEY", "api-key"), patch.object(
-            email_service.requests,
-            "post",
-            return_value=Response(),
-        ) as mocked_post:
+        with (
+            patch.object(email_service, "BREVO_API_KEY", "api-key"),
+            patch.object(
+                email_service.requests,
+                "post",
+                return_value=Response(),
+            ) as mocked_post,
+        ):
             email_service.send_email("test@example.com", "Subject", "<p>Hello</p>")
 
         mocked_post.assert_called_once()
@@ -38,10 +41,13 @@ class EmailServiceTests(unittest.TestCase):
             status_code = 400
             text = "bad request"
 
-        with patch.object(email_service, "BREVO_API_KEY", "api-key"), patch.object(
-            email_service.requests,
-            "post",
-            return_value=Response(),
+        with (
+            patch.object(email_service, "BREVO_API_KEY", "api-key"),
+            patch.object(
+                email_service.requests,
+                "post",
+                return_value=Response(),
+            ),
         ):
             with self.assertRaises(RuntimeError) as ctx:
                 email_service.send_email("test@example.com", "Subject", "<p>Hello</p>")

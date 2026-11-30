@@ -1,67 +1,91 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ConfirmDialog from "../components/ConfirmDialog";
 import PageTopbar from "../components/PageTopbar";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { buildMapPath, formatPrice, PLANS } from "../features/plans/plans";
+import { getPurchasedCounty } from "../services/storage";
 import "./Home.css";
 
-const planDefinitions = [
-  {
-    id: "county_day",
-    titleKey: "countyDayTitle",
-    descriptionKey: "countyDayDescription",
-    price: "14,99 €",
-  },
-  {
-    id: "lithuania_day",
-    titleKey: "lithuaniaDayTitle",
-    descriptionKey: "lithuaniaDayDescription",
-    price: "24,99 €",
-  },
-  {
-    id: "lithuania_month",
-    titleKey: "lithuaniaMonthTitle",
-    descriptionKey: "lithuaniaMonthDescription",
-    price: "39,99 €",
-    monthly: true,
-  },
+const TEAM_MEMBERS = [
+  "Matas Kučas",
+  "Mindaugas Matulaitis",
+  "Giedrė Jansonaitė",
+  "Simas Janulynas",
+  "Kastautas Maižvila",
+  "Ugnius Sasnauskas",
 ];
+const MENTOR = "Prof. Rytis Maskeliūnas";
+
+function PlanCard({ plan, purchased, blocked, cancelling, onOpenMap, onCancel, onChoose }) {
+  const { t } = useLanguage();
+
+  return (
+    <article className={`plan-card ${purchased ? "purchased" : ""}`}>
+      <span className="plan-chip">{purchased ? t("purchased") : t("plan")}</span>
+      <h3>{t(plan.titleKey)}</h3>
+      <p>{t(plan.descriptionKey)}</p>
+      <div className="plan-price">
+        {formatPrice(plan.price)}
+        {plan.monthly && ` / ${t("monthPeriod")}`}
+      </div>
+      {purchased ? (
+        <div className="purchased-plan-actions">
+          <button type="button" className="primary-btn" onClick={onOpenMap}>
+            {t("goToMap")}
+          </button>
+          <button
+            type="button"
+            className="cancel-plan-home-btn"
+            onClick={onCancel}
+            disabled={cancelling}
+          >
+            {cancelling ? t("processing") : t("cancelPlan")}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={blocked ? "disabled-btn" : "primary-btn"}
+          onClick={onChoose}
+          disabled={blocked}
+        >
+          {blocked ? t("currentPlanFirst") : t("choose")}
+        </button>
+      )}
+    </article>
+  );
+}
 
 export default function Home() {
   const navigate = useNavigate();
-  const { isAuthenticated, isPlanPurchased, hasActivePlan, activePlan, getPurchasedCounty, cancelActivePlan } = useAuth();
+  const { isAuthenticated, isPlanPurchased, hasActivePlan, activePlan, cancelActivePlan } =
+    useAuth();
   const { t } = useLanguage();
-  const [planNotice, setPlanNotice] = useState("");
-  const [cancelingPlan, setCancelingPlan] = useState(false);
+  const [noticeKey, setNoticeKey] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
-  const handlePlanClick = (planId, purchased) => {
-    if (!isAuthenticated) {
-      navigate("/login");
-      return;
-    }
+  const handleChoose = (plan) => {
+    navigate(isAuthenticated ? `/plan-access?plan=${plan.id}` : "/login");
+  };
 
-    if (purchased) {
-      const county = getPurchasedCounty();
-      const params = planId === "county_day" && county ? `?county=${encodeURIComponent(county)}` : "";
-      navigate(`/map${params}`);
-      return;
-    }
-
-    navigate(`/plan-access?plan=${planId}`);
+  const handleOpenMap = (plan) => {
+    navigate(buildMapPath(plan.needsCounty ? getPurchasedCounty() : null));
   };
 
   const handleCancelPlan = async () => {
-    setPlanNotice("");
-    setCancelingPlan(true);
+    setNoticeKey("");
+    setCancelling(true);
 
     try {
       await cancelActivePlan();
-      setPlanNotice(t("planCancelled"));
+      setNoticeKey("planCancelled");
     } catch {
-      setPlanNotice(t("genericError"));
+      setNoticeKey("genericError");
     } finally {
-      setCancelingPlan(false);
+      setCancelling(false);
       setShowCancelConfirm(false);
     }
   };
@@ -88,95 +112,56 @@ export default function Home() {
 
         <section className="plans-section">
           <h2 className="plans-title">{t("choosePlan")}</h2>
-          {planNotice && <div className="plans-notice">{planNotice}</div>}
+          {noticeKey && (
+            <div className="plans-notice" role="status">
+              {t(noticeKey)}
+            </div>
+          )}
           <div className="plans-grid">
-            {planDefinitions.map((plan) => {
+            {PLANS.map((plan) => {
               const purchased = isAuthenticated && isPlanPurchased(plan.id);
-              const blockedByOtherPlan = isAuthenticated && hasActivePlan && !purchased && activePlan !== plan.id;
 
               return (
-                <article className={`plan-card ${purchased ? "purchased" : ""}`} key={plan.id}>
-                  <span className="plan-chip">{purchased ? t("purchased") : t("plan")}</span>
-                  <h3>{t(plan.titleKey)}</h3>
-                  <p>{t(plan.descriptionKey)}</p>
-                  <div className="plan-price">
-                    {plan.price}
-                    {plan.monthly && ` / ${t("monthPeriod")}`}
-                  </div>
-                  {purchased ? (
-                    <div className="purchased-plan-actions">
-                      <button
-                        className="primary-btn go-map-btn"
-                        onClick={() => handlePlanClick(plan.id, true)}
-                      >
-                        {t("goToMap")}
-                      </button>
-                      <button
-                        className="cancel-plan-home-btn"
-                        onClick={() => setShowCancelConfirm(true)}
-                        disabled={cancelingPlan}
-                      >
-                        {cancelingPlan ? t("processing") : t("cancelPlan")}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      className={blockedByOtherPlan ? "disabled-btn" : "primary-btn"}
-                      onClick={() => handlePlanClick(plan.id, false)}
-                      disabled={blockedByOtherPlan}
-                    >
-                      {blockedByOtherPlan ? t("currentPlanFirst") : t("choose")}
-                    </button>
-                  )}
-                </article>
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  purchased={purchased}
+                  blocked={isAuthenticated && hasActivePlan && !purchased && activePlan !== plan.id}
+                  cancelling={cancelling}
+                  onOpenMap={() => handleOpenMap(plan)}
+                  onCancel={() => setShowCancelConfirm(true)}
+                  onChoose={() => handleChoose(plan)}
+                />
               );
             })}
           </div>
         </section>
 
         {showCancelConfirm && (
-          <div className="confirm-backdrop" role="presentation">
-            <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-plan-title">
-              <h3 id="cancel-plan-title">{t("cancelPlanTitle")}</h3>
-              <p>{t("cancelPlanText")}</p>
-              <div className="confirm-actions">
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => setShowCancelConfirm(false)}
-                  disabled={cancelingPlan}
-                >
-                  {t("keepPlan")}
-                </button>
-                <button
-                  type="button"
-                  className="danger-btn"
-                  onClick={handleCancelPlan}
-                  disabled={cancelingPlan}
-                >
-                  {cancelingPlan ? t("processing") : t("confirmCancelPlan")}
-                </button>
-              </div>
-            </div>
-          </div>
+          <ConfirmDialog
+            title={t("cancelPlanTitle")}
+            text={t("cancelPlanText")}
+            cancelLabel={t("keepPlan")}
+            confirmLabel={cancelling ? t("processing") : t("confirmCancelPlan")}
+            disabled={cancelling}
+            onCancel={() => setShowCancelConfirm(false)}
+            onConfirm={handleCancelPlan}
+          />
         )}
 
         <section className="team-section">
           <div className="home-card team-card">
             <h2>{t("teamMembers")}</h2>
             <div className="team-list">
-              <span>Matas Kučas</span>
-              <span>Mindaugas Matulaitis</span>
-              <span>Giedrė Jansonaitė</span>
-              <span>Simas Janulynas</span>
-              <span>Kastautas Maižvila</span>
-              <span>Ugnius Sasnauskas</span>
+              {TEAM_MEMBERS.map((name) => (
+                <span key={name}>{name}</span>
+              ))}
             </div>
           </div>
 
           <div className="home-card mentor-card">
             <h2>{t("mentor")}</h2>
-            <p>Prof. Rytis Maskeliūnas</p>
+            <p>{MENTOR}</p>
           </div>
         </section>
       </main>

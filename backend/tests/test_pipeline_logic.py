@@ -3,37 +3,42 @@ import unittest
 import geopandas as gpd
 from shapely.geometry import Point, box
 
-from app.services import pipeline
+from app.config import CRS_METRIC
+from app.services.pipeline import geometry, indexes, runner, soil, status, tiles
 
 
 class PipelineLogicTests(unittest.TestCase):
     def test_resolve_analysis_sizes_uses_layer_defaults(self):
-        coarse = pipeline.resolve_analysis_sizes("coarse", None, None)
-        detail = pipeline.resolve_analysis_sizes("detail", None, None)
+        coarse = runner.resolve_analysis_sizes("coarse", None, None)
+        detail = runner.resolve_analysis_sizes("detail", None, None)
 
-        self.assertEqual(coarse, (pipeline.DEFAULT_COARSE_GRID_SIZE_M, pipeline.DEFAULT_COARSE_TILE_SIZE_M))
-        self.assertEqual(detail, (pipeline.DEFAULT_DETAIL_GRID_SIZE_M, pipeline.DEFAULT_DETAIL_TILE_SIZE_M))
+        self.assertEqual(
+            coarse, (runner.DEFAULT_COARSE_GRID_SIZE_M, runner.DEFAULT_COARSE_TILE_SIZE_M)
+        )
+        self.assertEqual(
+            detail, (runner.DEFAULT_DETAIL_GRID_SIZE_M, runner.DEFAULT_DETAIL_TILE_SIZE_M)
+        )
 
     def test_filter_area_by_bbox_keeps_intersecting_geometries(self):
         area = gpd.GeoDataFrame(
             {"name": ["inside", "outside"]},
             geometry=[box(0, 0, 10, 10), box(100, 100, 120, 120)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        filtered = pipeline.filter_area_by_bbox(area, "0,0,20,20")
+        filtered = geometry.filter_by_bounds(area, (0, 0, 20, 20))
 
         self.assertEqual(filtered["name"].tolist(), ["inside"])
 
     def test_should_skip_tile_processing_checks_all_layers(self):
-        empty = gpd.GeoDataFrame(geometry=[], crs=pipeline.CRS_METRIC)
-        non_empty = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs=pipeline.CRS_METRIC)
+        empty = gpd.GeoDataFrame(geometry=[], crs=CRS_METRIC)
+        non_empty = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs=CRS_METRIC)
 
-        self.assertTrue(pipeline.should_skip_tile_processing({"a": empty, "b": empty}))
-        self.assertFalse(pipeline.should_skip_tile_processing({"a": empty, "b": non_empty}))
+        self.assertTrue(tiles.should_skip_tile_processing({"a": empty, "b": empty}))
+        self.assertFalse(tiles.should_skip_tile_processing({"a": empty, "b": non_empty}))
 
     def test_compute_soil_texture_scores_builds_weighted_average(self):
-        soil = gpd.GeoDataFrame(
+        soil_layer = gpd.GeoDataFrame(
             {
                 "TEX_K_P": ["m"],
                 "TEX_K_D": ["dm"],
@@ -41,10 +46,10 @@ class PipelineLogicTests(unittest.TestCase):
                 "TEX_F_D": [None],
             },
             geometry=[box(0, 0, 1, 1)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        scored = pipeline.compute_soil_texture_scores(soil)
+        scored = soil.compute_soil_texture_scores(soil_layer)
 
         self.assertEqual(scored.loc[0, "tex_k_p_score"], 100.0)
         self.assertEqual(scored.loc[0, "tex_k_d_score"], 97.0)
@@ -64,10 +69,10 @@ class PipelineLogicTests(unittest.TestCase):
                 "SIST": ["C"],
             },
             geometry=[Point(0, 0)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        scored = pipeline.compute_profile_scores(profile)
+        scored = soil.compute_profile_scores(profile)
 
         self.assertEqual(scored.loc[0, "dra_score"], 100.0)
         self.assertEqual(scored.loc[0, "ph_score"], 100.0)
@@ -85,10 +90,10 @@ class PipelineLogicTests(unittest.TestCase):
                 "grp4_pct": [0.0, 0.4],
             },
             geometry=[box(0, 0, 1, 1), box(1, 1, 2, 2)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        scored = pipeline.calculate_vmt_index(grid)
+        scored = indexes.calculate_vmt_index(grid)
 
         self.assertEqual(scored.loc[0, "vmt_index"], 0.0)
         self.assertGreater(scored.loc[1, "vmt_index"], 0.0)
@@ -98,13 +103,17 @@ class PipelineLogicTests(unittest.TestCase):
         grid = gpd.GeoDataFrame(
             {"soil_index": [0.5, 1.0], "road_score": [0.25, 1.0]},
             geometry=[box(0, 0, 1, 1), box(1, 1, 2, 2)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        transformed = pipeline.apply_score_transforms(grid)
+        transformed = indexes.apply_score_transforms(grid)
 
-        self.assertTrue(((transformed["soil_index"] >= 0.0) & (transformed["soil_index"] <= 1.0)).all())
-        self.assertTrue(((transformed["road_score"] >= 0.0) & (transformed["road_score"] <= 1.0)).all())
+        self.assertTrue(
+            ((transformed["soil_index"] >= 0.0) & (transformed["soil_index"] <= 1.0)).all()
+        )
+        self.assertTrue(
+            ((transformed["road_score"] >= 0.0) & (transformed["road_score"] <= 1.0)).all()
+        )
 
     def test_build_analysis_metadata_aggregates_tile_counts(self):
         tile_index = gpd.GeoDataFrame(
@@ -115,10 +124,10 @@ class PipelineLogicTests(unittest.TestCase):
                 "red_count": [4, 7],
             },
             geometry=[box(0, 0, 1, 1), box(1, 1, 2, 2)],
-            crs=pipeline.CRS_METRIC,
+            crs=CRS_METRIC,
         )
 
-        metadata = pipeline.build_analysis_metadata(
+        metadata = status.build_analysis_metadata(
             layer_name="coarse",
             grid_size=1500,
             tile_size=15000,

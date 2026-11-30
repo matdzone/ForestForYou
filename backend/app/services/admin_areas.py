@@ -1,3 +1,6 @@
+import re
+import unicodedata
+
 COUNTY_BY_MUNICIPALITY = {
     "Alytaus m. sav.": "Alytaus apskritis",
     "Alytaus r. sav.": "Alytaus apskritis",
@@ -75,3 +78,37 @@ def county_for_municipality(municipality: str | None) -> str | None:
     if not normalized:
         return None
     return COUNTY_BY_MUNICIPALITY.get(normalized)
+
+
+# Words that only describe the type of a municipality.
+CITY_WORDS = {"m", "miesto"}
+DISTRICT_WORDS = {"r", "rajono"}
+MUNICIPALITY_WORDS = {"sav", "savivaldybe", "savivaldybes"}
+
+
+def municipality_key(municipality: str) -> tuple[str, str]:
+    """Spelling-independent key: "Alytaus miesto savivaldybė" and "Alytaus m. sav." match."""
+    text = unicodedata.normalize("NFD", municipality)
+    text = "".join(char for char in text if not unicodedata.combining(char)).lower()
+
+    kind = ""
+    words = []
+    for word in re.sub(r'[.,"]', " ", text).split():
+        if word in CITY_WORDS:
+            kind = "m"
+        elif word in DISTRICT_WORDS:
+            kind = "r"
+        elif word not in MUNICIPALITY_WORDS:
+            words.append(word)
+
+    return " ".join(words), kind
+
+
+MUNICIPALITY_BY_KEY = {municipality_key(name): name for name in COUNTY_BY_MUNICIPALITY}
+
+
+def canonical_municipality_name(municipality: str | None) -> str | None:
+    """Name in the form that the application uses ("Kauno r. sav."), None when unknown."""
+    if not municipality or not str(municipality).strip():
+        return None
+    return MUNICIPALITY_BY_KEY.get(municipality_key(str(municipality)))

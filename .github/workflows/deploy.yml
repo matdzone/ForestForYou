@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - Registration
+  # Checks only: the deploy step below runs for pushes to main.
+  pull_request:
+    branches:
+      - main
 
 jobs:
   test-and-deploy:
@@ -19,10 +23,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Frontend install and build
+      - name: Frontend install
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend lint, test and build
         working-directory: frontend
         run: |
-          npm install
+          npm run lint
+          npm run format:check
+          npm test
           npm run build
 
       - name: Check frontend API paths
@@ -43,12 +53,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Backend install and import check
+      - name: Backend install
+        working-directory: backend
+        run: pip install -r requirements-dev.txt
+
+      - name: Backend lint and import check
         working-directory: backend
         run: |
-          pip install -r requirements.txt
+          ruff check .
+          ruff format --check .
           python -m compileall app
           python -c "from app.main import app; print('Backend import OK')"
+
+      - name: Backend tests
+        run: python -m pytest
 
       - name: Deploy to server
         if: github.ref == 'refs/heads/main'

@@ -1,30 +1,33 @@
-from datetime import datetime, timedelta
+import logging
+from datetime import timedelta
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
-import os
 
-from app.services.email_service import send_password_reset_email
-
-from ..auth import (
-    ALGORITHM,
-    SECRET_KEY,
+from app.auth import (
     create_access_token,
     create_random_token,
     get_password_hash,
     verify_password,
 )
-from ..database import User
-from ..schemas_auth import (
+from app.config import ALGORITHM, FRONTEND_URL, SECRET_KEY
+from app.models import User
+from app.schemas_auth import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
 )
+from app.services.email_service import send_password_reset_email
+from app.utils.time import utc_now
 
+logger = logging.getLogger(__name__)
+
+PASSWORD_RESET_VALID_FOR = timedelta(hours=24)
+MIN_PASSWORD_LENGTH = 8
 
 INVALID_TOKEN_ERROR = HTTPException(status_code=401, detail="Neteisingas prisijungimo tokenas.")
 PASSWORD_RULES_MESSAGE = (
@@ -35,9 +38,7 @@ NAME_RULES_MESSAGE = "Įveskite vardą ir pavardę."
 
 
 def build_authenticated_user_payload(user: User) -> dict:
-    display_name = " ".join(
-        part for part in [user.first_name, user.last_name] if part
-    ).strip()
+    display_name = " ".join(part for part in [user.first_name, user.last_name] if part).strip()
 
     return {
         "id": user.id,
@@ -58,7 +59,7 @@ def build_login_response(user: User) -> dict:
 
 def assign_password_reset_token(user: User) -> str:
     user.reset_token = create_random_token()
-    user.reset_token_expires = datetime.utcnow() + timedelta(hours=24)
+    user.reset_token_expires = utc_now() + PASSWORD_RESET_VALID_FOR
     return user.reset_token
 
 
@@ -82,9 +83,11 @@ def decode_username_from_token(token: str) -> str:
 
 
 def get_user_by_login(db: Session, username_or_email: str) -> User | None:
-    return db.query(User).filter(
-        (User.username == username_or_email) | (User.email == username_or_email)
-    ).first()
+    return (
+        db.query(User)
+        .filter((User.username == username_or_email) | (User.email == username_or_email))
+        .first()
+    )
 
 
 def get_user_by_email(db: Session, email: str) -> User | None:
@@ -104,7 +107,7 @@ def validate_password_strength(password: str) -> None:
     has_digit = any(char.isdigit() for char in password)
     has_special = any(not char.isalnum() for char in password)
 
-    if len(password) < 8 or not has_upper or not has_digit or not has_special:
+    if len(password) < MIN_PASSWORD_LENGTH or not has_upper or not has_digit or not has_special:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=PASSWORD_RULES_MESSAGE,
@@ -189,26 +192,30 @@ def create_password_reset_token(
     token = assign_password_reset_token(user)
     db.commit()
 
-    frontend_url = build_frontend_url(os.getenv("FRONTEND_URL", "https://forestforyou.eu"))
+    frontend_url = build_frontend_url(FRONTEND_URL)
     reset_link = f"{frontend_url}/#/reset-password-confirm?token={token}"
 
     try:
         send_password_reset_email(user.email, reset_link)
-    except Exception as e:
-        print("EMAIL SEND ERROR:", e)
+    except Exception as exc:
+        logger.exception("Password reset email could not be sent")
         raise HTTPException(
             status_code=500,
-            detail=f"Nepavyko išsiųsti el. laiško: {str(e)}"
-        )
+            detail=f"Nepavyko išsiųsti el. laiško: {exc}",
+        ) from exc
 
     return ForgotPasswordResponse(token="email_sent")
 
 
 def reset_user_password(db: Session, request: ResetPasswordRequest) -> dict:
-    user = db.query(User).filter(
-        User.reset_token == request.token,
-        User.reset_token_expires > datetime.utcnow(),
-    ).first()
+    user = (
+        db.query(User)
+        .filter(
+            User.reset_token == request.token,
+            User.reset_token_expires > utc_now(),
+        )
+        .first()
+    )
 
     if not user:
         raise HTTPException(

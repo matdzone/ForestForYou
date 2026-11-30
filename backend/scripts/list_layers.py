@@ -1,17 +1,18 @@
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 import pyogrio
-from app.config import GDB_VMT, GDB_NATURA, GDB_DIRV
+
+from app.config import GDB_DIRV, GDB_NATURA, GDB_VMT
 
 
-def show(path):
+def show(path: Path) -> None:
     print(f"\nGDB: {path}")
-    layers = pyogrio.list_layers(path)
-    print(layers)
+    print(pyogrio.list_layers(path))
 
 
 if __name__ == "__main__":
-    show(GDB_VMT)
-    show(GDB_NATURA)
-    show(GDB_DIRV)
-    print("DIRV PATH:", GDB_DIRV)
-    layers = pyogrio.list_layers(GDB_DIRV)
-    print(layers)
+    for gdb in (GDB_VMT, GDB_NATURA, GDB_DIRV):
+        show(gdb)

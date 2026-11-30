@@ -1,0 +1,14 @@
+line-length = 100
+target-version = "py311"
+# db_config.py is a local configuration file of every developer.
+extend-exclude = ["venv", ".venv", "app/db_config.py"]
+force-exclude = true
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+# FastAPI dependencies are declared as argument defaults.
+ignore = ["B008"]
+
+[lint.per-file-ignores]
+# Scripts extend sys.path before importing the application.
+"scripts/*" = ["E402"]

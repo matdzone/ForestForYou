@@ -1,11 +1,28 @@
 import { useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { API } from "../api";
+import { STRIPE_PUBLISHABLE_KEY } from "../config";
 import { useLanguage } from "../context/LanguageContext";
-import "../pages/PlanAccess.css";
+import { formatPrice, toCents } from "../features/plans/plans";
+import { createPaymentIntent } from "../services/planApi";
 
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null;
+
+const CARD_ELEMENT_OPTIONS = {
+  style: {
+    base: {
+      fontSize: "16px",
+      color: "#424770",
+      "::placeholder": {
+        color: "#aab7c4",
+      },
+    },
+    invalid: {
+      color: "#9e2146",
+    },
+  },
+  hidePostalCode: true,
+};
 
 function CheckoutForm({ amount, onSuccess, onError }) {
   const stripe = useStripe();
@@ -13,6 +30,11 @@ function CheckoutForm({ amount, onSuccess, onError }) {
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
+
+  const handleFailure = (error) => {
+    setErrorMessage(t("paymentFailed"));
+    onError?.(error);
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -26,28 +48,21 @@ function CheckoutForm({ amount, onSuccess, onError }) {
     setErrorMessage(null);
 
     try {
-      const response = await API.post("/api/create-payment-intent", {
-        amount: Math.round(amount * 100),
-        currency: "eur",
-      });
+      const { clientSecret } = await createPaymentIntent(toCents(amount));
 
-      const { clientSecret } = response.data;
-
-      const { error: confirmError, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
         payment_method: {
           card: elements.getElement(CardElement),
         },
       });
 
-      if (confirmError) {
-        setErrorMessage(t("paymentFailed"));
-        onError?.(confirmError);
+      if (error) {
+        handleFailure(error);
       } else if (paymentIntent?.status === "succeeded") {
         onSuccess?.(paymentIntent);
       }
     } catch (error) {
-      setErrorMessage(t("paymentFailed"));
-      onError?.(error);
+      handleFailure(error);
     } finally {
       setLoading(false);
     }
@@ -56,38 +71,18 @@ function CheckoutForm({ amount, onSuccess, onError }) {
   return (
     <form onSubmit={handleSubmit}>
       <div className="stripe-card-element">
-        <CardElement
-          options={{
-            style: {
-              base: {
-                fontSize: "16px",
-                color: "#424770",
-                "::placeholder": {
-                  color: "#aab7c4",
-                },
-              },
-              invalid: {
-                color: "#9e2146",
-              },
-            },
-            hidePostalCode: true,
-          }}
-        />
+        <CardElement options={CARD_ELEMENT_OPTIONS} />
       </div>
 
       {errorMessage && (
-        <div className="stripe-error-message">
+        <div className="stripe-error-message" role="alert">
           {errorMessage}
         </div>
       )}
 
       <div className="stripe-button-wrapper">
-        <button
-          type="submit"
-          disabled={!stripe || loading}
-          className="stripe-pay-btn"
-        >
-          {loading ? t("processing") : `${t("pay")} ${amount.toFixed(2).replace(".", ",")} €`}
+        <button type="submit" disabled={!stripe || loading} className="stripe-pay-btn">
+          {loading ? t("processing") : `${t("pay")} ${formatPrice(amount)}`}
         </button>
       </div>
     </form>
@@ -97,12 +92,8 @@ function CheckoutForm({ amount, onSuccess, onError }) {
 export default function StripePayment({ amount, onSuccess, onError }) {
   const { t, language } = useLanguage();
 
-  if (!import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY) {
-    return (
-      <div className="stripe-error-container">
-        {t("stripeMissing")}
-      </div>
-    );
+  if (!stripePromise) {
+    return <div className="stripe-error-container">{t("stripeMissing")}</div>;
   }
 
   return (
